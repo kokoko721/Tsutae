@@ -7,7 +7,7 @@
  */
 
 import type { Env } from '../types';
-import { getStatus, setupGate } from './config';
+import { CONFIG_KEYS, getStatus, setupGate } from './config';
 import { optionalSession } from './session';
 import { getPreferences } from './config';
 import * as q from '../database/queries';
@@ -20,7 +20,7 @@ export interface Bootstrap {
   needsPassword: boolean;
   authenticated: boolean;
   user: { username: string; github_id: string; avatar_url: string | null } | null;
-  preferences: { timezone: string; theme: string };
+  preferences: { timezone: string; theme: string; site_name: string };
   counts: { articles: number };
   totp: { provisioned: boolean; verified: boolean };
   server_time: number;
@@ -32,7 +32,13 @@ export async function getBootstrap(env: Env, request: Request): Promise<Bootstra
     setupGate(env),
     optionalSession(env, request),
   ]);
-  const preferences = await getPreferences(env);
+  const basePreferences = await getPreferences(env);
+  // The custom title is part of the private reader, so anonymous callers
+  // only ever see the product's default name.
+  const preferences = {
+    ...basePreferences,
+    site_name: session ? ((await q.configGet(env, CONFIG_KEYS.siteName)) ?? 'InfoToday') : 'InfoToday',
+  };
   const articles = await q.countArticles(env);
   const [provisioned, verified] = await Promise.all([hasSecret(env), isVerified(env)]);
 

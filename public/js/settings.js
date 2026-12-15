@@ -4,7 +4,7 @@
 
 import { api } from './api.js';
 import { renderQr, copyText } from './qr.js';
-import { applyTheme, fillTimezoneSelect, notify } from './ui.js';
+import { applySiteTitle, applyTheme, fillTimezoneSelect, notify } from './ui.js';
 
 const $ = (id) => document.getElementById(id);
 let stagedSecret = null;
@@ -37,6 +37,7 @@ async function refresh(onSaved) {
     } else {
       avatar.hidden = true;
     }
+    $('set-title').value = res.settings.site_name ?? 'InfoToday';
     fillTimezoneSelect($('set-tz'), res.settings.timezone);
     $('set-theme').value = res.settings.theme;
     $('rotate-idle').hidden = Boolean(res.totp.rotation_pending);
@@ -75,12 +76,26 @@ export function bindSettingsEvents({ onSaved, onSignedOut }) {
     try {
       const res = await api.patch('/api/settings', patch);
       if (res.updated.theme) applyTheme(res.updated.theme);
+      if (res.updated.site_name) applySiteTitle(res.updated.site_name);
       onSaved?.(res.updated);
     } catch (error) {
       notify(error.message, 'error');
       refresh(onSaved);
     }
   }
+  $('set-title')?.addEventListener('change', (event) => {
+    const title = event.target.value.trim();
+    if (!title) {
+      notify('标题不能为空。', 'error');
+      refresh(onSaved);
+      return;
+    }
+    event.target.value = title;
+    patchPreferences({ site_name: title });
+  });
+  $('set-title')?.addEventListener('keydown', (event) => {
+    if (event.key === 'Enter') event.target.blur();
+  });
   $('set-tz')?.addEventListener('change', (event) => patchPreferences({ timezone: event.target.value }));
   $('set-theme')?.addEventListener('change', (event) => {
     applyTheme(event.target.value);

@@ -34,6 +34,14 @@ export function applyTheme(theme) {
   return resolved;
 }
 
+export function applySiteTitle(title) {
+  const value = String(title ?? '').trim() || 'InfoToday';
+  document.title = value;
+  const node = document.querySelector('.sidebar-title');
+  if (node) node.textContent = value;
+  return value;
+}
+
 export function resolvedTheme() {
   return document.documentElement.dataset.resolvedTheme || 'light';
 }

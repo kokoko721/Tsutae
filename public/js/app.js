@@ -9,7 +9,7 @@
 import { api } from './api.js';
 import { renderMarkdown } from './markdown.js';
 import { createNavigation } from './navigation.js';
-import { applyTheme, fatal, notify, show, timezoneLabel } from './ui.js';
+import { applySiteTitle, applyTheme, fatal, notify, show, timezoneLabel } from './ui.js';
 import { bindSettingsEvents, closeSettings, openSettings } from './settings.js';
 
 const $ = (id) => document.getElementById(id);
@@ -303,6 +303,7 @@ async function boot() {
   }
 
   // 3. logged in -> read
+  applySiteTitle(bootstrap.preferences?.site_name);
   showBootAvatar(bootstrap.user);
   await startReader();
 }

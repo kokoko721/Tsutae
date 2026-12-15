@@ -384,6 +384,10 @@ a.brand-title:hover { text-decoration: none; }
   font-weight: 600;
   letter-spacing: .009em;
   color: var(--fg);
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 .sidebar-title:hover { text-decoration: none; }
 .sidebar-scroll {
@@ -815,6 +819,16 @@ html[data-resolved-theme="dark"] .qr-box, html[data-theme="dark"] .qr-box { back
   max-width: 65%;
 }
 .setting-row select:focus { box-shadow: none; color: var(--fg); }
+.setting-row input {
+  border: 0;
+  background: transparent;
+  color: var(--fg-muted);
+  font-size: 17px;
+  text-align: right;
+  padding: 10px 2px 10px 8px;
+  min-width: 0;
+}
+.setting-row input:focus { box-shadow: none; color: var(--fg); }
 
 /* Signing out is not a section, so it gets no box and no heading. */
 .session-actions { display: grid; gap: 10px; margin-top: 8px; }
