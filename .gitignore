@@ -1,0 +1,31 @@
+node_modules/
+.wrangler/
+dist/
+.output/
+
+# Secrets — never commit these
+.dev.vars
+.dev.vars.*
+!.dev.vars.example
+.env
+.env.*
+
+# Editor / OS
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+*.log
+
+# Local state created by `wrangler dev`
+*.sqlite
+*.sqlite3
+.worker-tmp/
+
+# Test & verification artifacts
+.build-cjs/
+.e2e-*
+.j.out
+.j.err
+.sig.log
+.x.log

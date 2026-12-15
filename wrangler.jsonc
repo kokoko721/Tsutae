@@ -1,0 +1,80 @@
+{
+  // InfoToday — Cloudflare Workers deployment configuration
+  "$schema": "node_modules/wrangler/config-schema.json",
+
+  "name": "infotoday",
+  "main": "src/index.ts",
+  "compatibility_date": "2025-06-01",
+  "compatibility_flags": ["nodejs_compat"],
+  "observability": { "enabled": true },
+
+  // -----------------------------------------------------------------
+  // Static assets = the front end. The Worker keeps ownership of the
+  // dynamic paths so they are never answered by a cached asset.
+  // -----------------------------------------------------------------
+  "assets": {
+    "directory": "./public",
+    "binding": "ASSETS",
+    // The HTML documents must pass through the Worker so that the security
+    // headers (CSP, X-Frame-Options, X-Robots-Tag, nosniff) are attached to the
+    // page itself, not only to API responses. Static assets stay on the fast path.
+    "run_worker_first": ["/api/*", "/auth/*", "/", "/index.html"]
+  },
+
+  // -----------------------------------------------------------------
+  // Bindings — create the resources first, then paste the real ids:
+  //   wrangler d1 create infotoday-db
+  //   wrangler r2 bucket create infotoday-articles
+  //   wrangler kv namespace create CONFIG_KV
+  // -----------------------------------------------------------------
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "infotoday-db",
+      "database_id": "REPLACE_WITH_YOUR_D1_DATABASE_ID",
+      "migrations_dir": "migrations"
+    }
+  ],
+
+  "r2_buckets": [
+    {
+      "binding": "ARTICLES_BUCKET",
+      "bucket_name": "infotoday-articles"
+    }
+  ],
+
+  "kv_namespaces": [
+    {
+      "binding": "CONFIG_KV",
+      "id": "REPLACE_WITH_YOUR_KV_NAMESPACE_ID"
+    }
+  ],
+
+  // Optional. If your plan/account does not offer the native Rate Limiting
+  // binding, delete this block — the Worker always applies its own D1-backed
+  // limiter as well (src/middleware/rate-limit.ts), so nothing becomes unguarded.
+  "ratelimits": [
+    {
+      "name": "UPLOAD_RATE_LIMITER",
+      "namespace_id": "1001",
+      "simple": { "limit": 30, "period": 60 }
+    }
+  ],
+
+  // -----------------------------------------------------------------
+  // NON-SECRET configuration only.
+  // Secrets must be set with `wrangler secret put <NAME>`:
+  //   GITHUB_OAUTH_CLIENT_SECRET
+  //   ENCRYPTION_KEY
+  // -----------------------------------------------------------------
+  "vars": {
+    "GITHUB_OAUTH_CLIENT_ID": "REPLACE_WITH_GITHUB_OAUTH_CLIENT_ID",
+    "ISSUER_LABEL": "NEWS",
+    "MAX_UPLOAD_BYTES": "1048576",
+    "SESSION_TTL_SECONDS": "2592000",
+    "SETUP_SESSION_TTL_SECONDS": "3600",
+    "UPLOAD_RATE_LIMIT": "12",
+    "LOGIN_RATE_LIMIT": "10",
+    "SETUP_RATE_LIMIT": "20"
+  }
+}

@@ -1,0 +1,17 @@
+# Copy to `.dev.vars` for `npm run dev` (miniflare). Never commit `.dev.vars`.
+# Values below are examples only — generate real ones.
+
+# base64 of 32 random bytes:  npm run gen:aeskey
+ENCRYPTION_KEY="MDEyMzQ1Njc4OWFiY2RlZjAxMjM0NTY3ODlhYmNkZWY="
+
+GITHUB_OAUTH_CLIENT_ID="Iv1.xxxxxxxxxxxxxxxx"
+GITHUB_OAUTH_CLIENT_SECRET="xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+
+ISSUER_LABEL="NEWS"
+GITHUB_OAUTH_SCOPE="read:user"
+MAX_UPLOAD_BYTES="1048576"
+SESSION_TTL_SECONDS="2592000"
+SETUP_SESSION_TTL_SECONDS="3600"
+UPLOAD_RATE_LIMIT="12"
+LOGIN_RATE_LIMIT="10"
+SETUP_RATE_LIMIT="20"

@@ -1,0 +1,252 @@
+<!doctype html>
+<html lang="zh-CN" data-theme="system">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<meta name="referrer" content="no-referrer">
+<title>InfoToday</title>
+<link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/vendor/hljs-github.css" id="hljs-light">
+<link rel="stylesheet" href="/vendor/hljs-github-dark.css" id="hljs-dark" disabled>
+<link rel="stylesheet" href="/css/style.css">
+</head>
+<body>
+<noscript><p class="noscript">该站点需要启用 JavaScript 才能阅读。</p></noscript>
+
+<!-- boot / errors -->
+<div id="view-boot" class="center-note">加载中…</div>
+<div id="view-error" class="center-note" hidden>
+  <h1 id="error-title">无法访问</h1>
+  <p id="error-text" class="muted"></p>
+</div>
+
+<!-- ================= login ================= -->
+<section id="view-login" class="center-stage" hidden>
+  <div class="login-card">
+    <h1 class="brand-title">InfoToday</h1>
+    <p class="muted">私人信息阅读站，仅允许绑定的 GitHub 账号登录。</p>
+    <a class="btn primary" href="/auth/github/start">使用 GitHub 登录</a>
+    <p id="login-denied" class="error-text" hidden></p>
+  </div>
+</section>
+
+<!-- ================= setup wizard ================= -->
+<section id="view-setup" class="wizard" hidden>
+  <div class="wizard-card">
+    <header class="wizard-head">
+      <h1>初始化 InfoToday</h1>
+      <p class="muted">该流程只会执行一次，完成后无法重新初始化。</p>
+      <ol id="wizard-rail" class="wizard-rail">
+        <li data-step="0">验证</li>
+        <li data-step="1">GitHub 授权</li>
+        <li data-step="2">生成 TOTP</li>
+        <li data-step="3">验证 TOTP</li>
+        <li data-step="4">时区与主题</li>
+      </ol>
+    </header>
+
+    <!-- gate -->
+    <div class="wizard-panel" data-panel="gate">
+      <div id="gate-none" hidden>
+        <p>尚未配置初始化密码，可直接开始。</p>
+        <button class="btn primary" id="btn-start">开始初始化</button>
+      </div>
+      <form id="gate-form" hidden>
+        <label for="gate-password">初始化密码</label>
+        <input id="gate-password" type="password" autocomplete="off" spellcheck="false" required>
+        <p class="hint">此密码由部署者写入 KV，仅用于保护首次初始化，不是日常登录密码。</p>
+        <button class="btn primary" type="submit">进入向导</button>
+      </form>
+      <p class="hint"><a href="#" id="btn-restart-setup">清除未完成的初始化数据并重来</a></p>
+    </div>
+
+    <!-- step 1 github -->
+    <div class="wizard-panel" data-panel="1" hidden>
+      <h2>STEP 01 · 绑定 GitHub 账号</h2>
+      <p id="oauth-bound" hidden>已绑定：<strong></strong></p>
+      <p class="muted">站点今后只允许该数字 ID 对应的账号登录。用户名改名不影响身份。</p>
+      <a class="btn primary" id="btn-oauth" href="/api/setup/github/start">前往 GitHub 授权</a>
+      <button class="btn" id="btn-next-1" type="button" disabled>下一步</button>
+    </div>
+
+    <!-- step 2 totp secret -->
+    <div class="wizard-panel" data-panel="2" hidden>
+      <h2>STEP 02 · 生成上传用 TOTP 密钥</h2>
+      <p class="muted">该密钥用于 AI Agent（如 Muse）调用上传接口，与你验证器中的码同源。</p>
+      <div class="totp-grid">
+        <div id="qr-box" class="qr-box" aria-label="TOTP 二维码"></div>
+        <div class="totp-data">
+          <label>明文密钥（Base32）</label>
+          <code id="totp-secret" class="secret"></code>
+          <button class="btn small" id="btn-copy-secret" type="button">复制密钥</button>
+          <label>otpauth URI</label>
+          <code id="totp-uri" class="secret uri"></code>
+          <button class="btn small" id="btn-copy-uri" type="button">复制 URI</button>
+          <button class="btn small ghost" id="btn-regen-totp" type="button">重新生成</button>
+        </div>
+      </div>
+      <p class="warn">请妥善保存此密钥，并将其提供给需要上传内容的 AI Agent。二维码与密钥均在本机生成，不会发送到任何第三方服务。</p>
+      <button class="btn primary" id="btn-next-2" type="button">下一步</button>
+    </div>
+
+    <!-- step 3 verify -->
+    <div class="wizard-panel" data-panel="3" hidden>
+      <h2>STEP 03 · 验证 TOTP</h2>
+      <p class="muted">请输入验证器当前显示的 6 位动态码。</p>
+      <form id="totp-verify-form">
+        <input id="totp-code" inputmode="numeric" autocomplete="one-time-code" maxlength="6" pattern="[0-9]*" placeholder="000000" required>
+        <button class="btn primary" type="submit">验证</button>
+      </form>
+    </div>
+
+    <!-- step 4 prefs -->
+    <div class="wizard-panel" data-panel="4" hidden>
+      <h2>STEP 04 · 时区与主题</h2>
+      <label for="setup-tz">显示时区（IANA 名称）</label>
+      <input id="setup-tz" list="tzlist" value="Asia/Shanghai" autocomplete="off">
+      <datalist id="tzlist">
+        <option value="Asia/Shanghai"></option><option value="Asia/Taipei"></option>
+        <option value="Asia/Tokyo"></option><option value="Europe/London"></option>
+        <option value="Europe/Berlin"></option><option value="America/New_York"></option>
+        <option value="America/Los_Angeles"></option><option value="UTC"></option>
+      </datalist>
+      <label for="setup-theme">主题</label>
+      <select id="setup-theme">
+        <option value="system">跟随系统</option>
+        <option value="light">浅色模式</option>
+        <option value="dark">深色模式</option>
+      </select>
+      <p class="hint">所有时间以 UTC 存储，归档按上传时间与所选时区显示。</p>
+      <button class="btn primary" id="btn-finish" type="button">完成初始化</button>
+    </div>
+
+    <p id="setup-msg" class="form-msg" role="status" aria-live="polite"></p>
+  </div>
+</section>
+
+<!-- ================= reading app ================= -->
+<section id="view-app" hidden>
+  <header class="topbar">
+    <button class="icon-btn" id="btn-toggle-archive" aria-expanded="false" aria-controls="archive" title="展开时间归档">☰</button>
+    <a class="brand-title small" href="#/">InfoToday</a>
+    <div class="topbar-right">
+      <span id="topbar-meta" class="muted"></span>
+      <button class="icon-btn" id="btn-theme-quick" title="切换深浅色">◐</button>
+    </div>
+  </header>
+
+  <div class="layout collapsed" id="layout">
+    <aside class="sidebar" id="archive" aria-label="时间归档">
+      <div class="sidebar-scroll" id="archive-tree">
+        <p class="muted pad">加载中…</p>
+      </div>
+      <div class="sidebar-footer">
+        <button class="btn ghost block" id="btn-settings">设置</button>
+      </div>
+    </aside>
+
+    <main class="reader" id="reader">
+      <div id="reader-empty" class="center-note" hidden>
+        <h2>还没有任何内容</h2>
+        <p class="muted">让你的 AI Agent 用 TOTP 认证向 <code>POST /api/upload</code> 上传第一篇 Markdown。</p>
+      </div>
+      <article id="article" hidden>
+        <h1 id="article-title"></h1>
+        <div class="article-meta">
+          <time id="article-time" datetime=""></time>
+          <span id="article-tz" class="muted"></span>
+        </div>
+        <div id="article-body" class="markdown-body"></div>
+        <nav class="pager">
+          <button class="btn" id="btn-older" type="button">更早 →</button>
+          <button class="btn ghost" id="btn-latest" type="button">最新文章</button>
+          <button class="btn" id="btn-newer" type="button">← 更新</button>
+        </nav>
+      </article>
+    </main>
+  </div>
+</section>
+
+<!-- ================= settings ================= -->
+<div id="modal-settings" class="modal" hidden role="dialog" aria-modal="true" aria-labelledby="settings-title">
+  <div class="modal-card">
+    <header class="modal-head">
+      <h1 id="settings-title">设置</h1>
+      <button class="icon-btn" id="btn-close-settings" aria-label="关闭">✕</button>
+    </header>
+
+    <div class="modal-body">
+      <section class="setting-block">
+        <h2>GitHub 绑定账号</h2>
+        <div class="account-row">
+          <img id="set-avatar" alt="" width="40" height="40">
+          <div>
+            <div id="set-username" class="strong"></div>
+            <div id="set-github-id" class="muted mono"></div>
+          </div>
+        </div>
+        <p class="hint">身份以 GitHub 数字 ID 判定，改名不影响登录。</p>
+      </section>
+
+      <section class="setting-block">
+        <h2>显示与偏好</h2>
+        <label for="set-tz">时区</label>
+        <input id="set-tz" list="tzlist" autocomplete="off">
+        <label for="set-theme">主题</label>
+        <select id="set-theme">
+          <option value="system">跟随系统</option>
+          <option value="light">浅色模式</option>
+          <option value="dark">深色模式</option>
+        </select>
+        <button class="btn primary" id="btn-save-settings" type="button">保存</button>
+      </section>
+
+      <section class="setting-block">
+        <h2>上传密钥（TOTP）</h2>
+        <p class="muted">重新生成后旧密钥立即失效，需要把新密钥重新交给 AI Agent。</p>
+        <div id="rotate-idle">
+          <button class="btn" id="btn-rotate-totp" type="button">重新生成 TOTP 密钥</button>
+        </div>
+        <div id="rotate-flow" hidden>
+          <p class="hint">第 1 步：用<strong>当前</strong>密钥的 6 位码确认身份。</p>
+          <form id="rotate-confirm">
+            <input id="rotate-current" inputmode="numeric" maxlength="6" placeholder="当前动态码" autocomplete="one-time-code" required>
+            <button class="btn primary" type="submit">确认</button>
+          </form>
+          <div id="rotate-result" hidden>
+            <div class="totp-grid">
+              <div id="rotate-qr" class="qr-box"></div>
+              <div class="totp-data">
+                <label>新密钥</label>
+                <code id="rotate-secret" class="secret"></code>
+                <button class="btn small" id="btn-copy-rotate" type="button">复制新密钥</button>
+              </div>
+            </div>
+            <p class="hint">第 2 步：用<strong>新</strong>密钥的码完成替换。</p>
+            <form id="rotate-verify">
+              <input id="rotate-new" inputmode="numeric" maxlength="6" placeholder="新动态码" autocomplete="one-time-code" required>
+              <button class="btn primary" type="submit">完成替换</button>
+              <button class="btn ghost" id="btn-rotate-cancel" type="button">取消</button>
+            </form>
+          </div>
+        </div>
+      </section>
+
+      <section class="setting-block danger">
+        <h2>会话</h2>
+        <button class="btn" id="btn-signout" type="button">退出登录</button>
+        <button class="btn ghost" id="btn-signout-all" type="button">注销所有设备</button>
+      </section>
+    </div>
+  </div>
+</div>
+
+<!-- vendored browser libraries (all served from this origin, no CDN) -->
+<script src="/vendor/marked.min.js"></script>
+<script src="/vendor/purify.min.js"></script>
+<script src="/vendor/highlight.min.js"></script>
+<script src="/vendor/qrcode-generator.js"></script>
+<script type="module" src="/js/app.js"></script>
+</body>
+</html>

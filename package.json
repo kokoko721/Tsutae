@@ -1,0 +1,33 @@
+{
+  "name": "infotoday",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "InfoToday - a private news/markdown reading site on Cloudflare Workers. Receives Markdown from an external AI Agent (e.g. Muse) over a TOTP-authenticated API and renders it for reading.",
+  "scripts": {
+    "deploy": "wrangler deploy",
+    "dev": "wrangler dev",
+    "tail": "wrangler tail",
+    "types": "wrangler types",
+    "typecheck": "tsc --noEmit",
+    "test": "node scripts/build-tests.mjs && node --test tests/*.test.mjs",
+    "test:unit": "node --test tests/*.test.mjs",
+    "check": "tsc --noEmit && npm run test",
+    "db:migrate:local": "wrangler d1 migrations apply infotoday-db --local",
+    "db:migrate:remote": "wrangler d1 migrations apply infotoday-db --remote",
+    "gen:aeskey": "node scripts/generate-key.mjs",
+    "hash:password": "node scripts/hash-password.mjs",
+    "e2e": "python3 tests/e2e.py --mode none",
+    "e2e:password": "python3 tests/e2e.py --mode password",
+    "e2e:all": "python3 tests/e2e.py --mode none && python3 tests/e2e.py --mode password",
+    "verify:at-rest": "node scripts/verify-at-rest.mjs"
+  },
+  "devDependencies": {
+    "@cloudflare/workers-types": "^4.20260702.1",
+    "typescript": "^5.9.3",
+    "wrangler": "^4.0.0"
+  },
+  "engines": {
+    "node": ">=18.18"
+  }
+}
