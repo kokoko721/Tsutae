@@ -7,7 +7,7 @@
  */
 
 export function createNavigation(root, onSelect) {
-  const state = { data: null, selected: null, open: new Set() };
+  const state = { data: null, selected: null, toggled: new Map() };
 
   function key(kind, ...parts) {
     return [kind, ...parts].join('/');
@@ -38,6 +38,8 @@ export function createNavigation(root, onSelect) {
       return;
     }
 
+    const tree = el('ul', 'tree-root');
+    root.appendChild(tree);
     data.years.forEach((yearNode, yearIndex) => {
       const year = yearNode.year;
       const yearItem = branch(
@@ -62,21 +64,20 @@ export function createNavigation(root, onSelect) {
           // items are already newest-first from the API
           dayNode.items.forEach((item) => {
             const leaf = el('li', 'tree-leaf');
-            const button = el('button', 'tree-time');
+            const button = el('button', 'tree-row');
             button.type = 'button';
             button.dataset.id = item.id;
-            button.textContent = item.time;
             button.title = item.title;
+            button.appendChild(el('span', 'tree-time', item.time));
+            button.appendChild(el('span', 'tree-title', item.title));
             if (state.selected === item.id) button.classList.add('active');
             button.addEventListener('click', () => {
               state.selected = item.id;
-              root.querySelectorAll('.tree-time.active').forEach((n) => n.classList.remove('active'));
+              root.querySelectorAll('.tree-row.active').forEach((n) => n.classList.remove('active'));
               button.classList.add('active');
               onSelect(item);
             });
             leaf.appendChild(button);
-            const label = el('span', 'tree-title', item.title);
-            leaf.appendChild(label);
             dayItem.list.appendChild(leaf);
           });
 
@@ -86,7 +87,7 @@ export function createNavigation(root, onSelect) {
         yearItem.list.appendChild(monthItem.node);
       });
 
-      root.appendChild(yearItem.node);
+      tree.appendChild(yearItem.node);
     });
   }
 
@@ -94,7 +95,8 @@ export function createNavigation(root, onSelect) {
     const node = el('li', 'tree-branch');
     const head = el('button', 'tree-branch-head');
     head.type = 'button';
-    head.setAttribute('aria-expanded', String(Boolean(defaultOpen) || state.open.has(openKey)));
+    const expanded = state.toggled.has(openKey) ? state.toggled.get(openKey) : Boolean(defaultOpen);
+    head.setAttribute('aria-expanded', String(expanded));
     head.textContent = labelText;
     const list = el('ul', 'tree-list');
     list.hidden = head.getAttribute('aria-expanded') !== 'true';
@@ -102,8 +104,7 @@ export function createNavigation(root, onSelect) {
       const next = head.getAttribute('aria-expanded') !== 'true';
       head.setAttribute('aria-expanded', String(next));
       list.hidden = !next;
-      if (next) state.open.add(openKey);
-      else state.open.delete(openKey);
+      state.toggled.set(openKey, next);
     });
     node.appendChild(head);
     node.appendChild(list);
@@ -112,7 +113,7 @@ export function createNavigation(root, onSelect) {
 
   function markSelected(id) {
     state.selected = id;
-    root.querySelectorAll('.tree-time').forEach((n) => {
+    root.querySelectorAll('.tree-row').forEach((n) => {
       n.classList.toggle('active', n.dataset.id === id);
     });
   }

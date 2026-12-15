@@ -120,7 +120,7 @@ npx wrangler d1 migrations apply infotoday-db --remote
 npx wrangler deploy
 ```
 
-`migrations/0001_initial.sql` 建立 9 张表：
+`migrations/0001_initial.sql` 建立 8 张表：
 
 | 表 | 用途 |
 | --- | --- |
@@ -139,15 +139,15 @@ npx wrangler deploy
 
 1. 访问 `https://<你的域名>`，页面自动进入向导。
 2. 若配置了初始化密码，先输入。
-3. **STEP 01** 点击「前往 GitHub 授权」→ 完成后回到向导，页面显示已绑定的账号。
+3. **GitHub 授权**：点击「前往 GitHub 授权」→ 完成后回到向导，页面显示已绑定的账号。
    *此后只有这个数字 ID 对应的账号能登录，其他 GitHub 账号即使授权成功也会被拒绝。*
-4. **STEP 02** 生成 TOTP 密钥。页面显示二维码与明文密钥：
+4. **生成 TOTP**：生成 TOTP 密钥。页面显示二维码与明文密钥：
    - 扫码加入手机验证器；
    - 复制明文密钥交给 Muse（见 `docs/AGENT-INTEGRATION.md`）。
    **此密钥只在这里完整展示一次**，请立即妥善保存。
-5. **STEP 03** 输入验证器当前的 6 位码。
-6. **STEP 04** 选择时区（IANA 名称，如 `Asia/Shanghai`）与主题（浅色/深色/跟随系统），
-   点击「完成初始化」。页面跳转到首页并显示「还没有任何内容」。
+5. **验证 TOTP**：输入验证器当前的 6 位码。
+6. **时区与主题**：直接选择 UTC 偏移（如 `UTC+8`）与主题（浅色/深色/跟随系统），
+   点击「完成初始化」。页面跳转到首页并显示「还没有内容」。
 
 到此初始化结束，**永久不可重开**。若中途需要重来，只能在**尚未完成**时点击
 「清除未完成的初始化数据并重来」（会要求再次输入初始化密码，若已配置）。
@@ -165,7 +165,7 @@ curl -s https://<域名>/api/upload          # 接口自述（无需登录）
 curl -s -o /dev/null -w '%{http_code}\n' https://<域名>/api/articles
 ```
 
-用 Agent 上传第一篇（把 `<SECRET>` 换成 STEP 02 复制的密钥）：
+用 Agent 上传第一篇（把 `<SECRET>` 换成初始化时复制的密钥）：
 
 ```bash
 CODE=$(python3 - <<'PY'
@@ -180,6 +180,7 @@ PY
 )
 curl -s -X POST https://<域名>/api/upload \
   -H 'Content-Type: application/json' -H "X-TOTP-Code: $CODE" \
+  -H 'User-Agent: InfoToday-Agent/1.0' \
   -d '{"title":"部署自检","content":"# 部署自检\n\n来源: [示例](https://example.com)"}'
 ```
 

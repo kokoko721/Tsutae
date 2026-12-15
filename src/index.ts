@@ -17,6 +17,7 @@ import { getArticleById } from './services/article';
 import { requireAuth } from './middleware/auth';
 import { validateArticleId } from './utils/validation';
 import { getStatus } from './services/config';
+import { optionalSession } from './services/session';
 
 type Handler = (ctx: RouteContext) => Promise<Response>;
 
@@ -87,6 +88,47 @@ function withSecurityHeaders(response: Response): Response {
   return new Response(response.body, { status: response.status, statusText: response.statusText, headers });
 }
 
+const BOOT_AVATAR_MARKER = '<!--infotoday-boot-avatar-->';
+
+/** The picture itself is served by GET /api/avatar; this only decides
+ *  whether the loading screen has one. */
+function bootAvatarTag(avatarUrl: string | null | undefined): string {
+  return avatarUrl ? '<img class="boot-avatar" src="/api/avatar" alt="" width="80" height="80">' : '';
+}
+
+/**
+ * Serve the SPA document with the loading screen already personalised.
+ *
+ * The avatar has to be in the first paint: waiting for /api/bootstrap would
+ * mean showing bare dots and then popping a picture in. The session cookie
+ * is the only thing consulted, a signed-out request gets the plain document,
+ * and the result is never cached, so signing out cannot leave a stale face
+ * behind. Any failure here falls back to the document as built.
+ */
+async function serveDocument(env: Env, request: Request, url: URL): Promise<Response> {
+  const asset = await env.ASSETS.fetch(
+    new Request(new URL('/index.html', url).toString(), { method: 'GET', headers: request.headers })
+  );
+  if (!asset.ok || request.method !== 'GET') return asset;
+
+  let tag = '';
+  try {
+    const session = await optionalSession(env, request);
+    tag = bootAvatarTag(session?.user.avatar_url);
+  } catch {
+    tag = '';
+  }
+
+  const html = (await asset.text()).replace(BOOT_AVATAR_MARKER, tag);
+  const headers = new Headers(asset.headers);
+  headers.set('Content-Type', 'text/html; charset=utf-8');
+  headers.set('Cache-Control', 'no-store');
+  headers.delete('ETag');
+  headers.delete('Content-Length');
+  headers.delete('Last-Modified');
+  return new Response(html, { status: 200, headers });
+}
+
 function match(pathname: string, method: string): { handler: Handler; params: Record<string, string> } | null {
   const parts = pathname.split('/').filter(Boolean);
   for (const route of routes) {
@@ -126,12 +168,16 @@ export default {
       url.pathname.startsWith('/auth/');
 
     if (!isApi) {
-      // Static front end (index.html, css, js, vendor).
+      // The document itself goes through serveDocument, which puts the
+      // signed-in avatar on the loading screen before first paint.
+      if (url.pathname === '/' || url.pathname === '/index.html') {
+        return withSecurityHeaders(await serveDocument(env, request, url));
+      }
+      // Static front end (css, js, vendor).
       const asset = await env.ASSETS.fetch(request);
       if (asset.status !== 404) return withSecurityHeaders(asset);
       // Unknown non-API path: serve the SPA document so hash routing works.
-      const doc = await env.ASSETS.fetch(new Request(new URL('/index.html', url).toString(), { method: 'GET', headers: request.headers }));
-      return withSecurityHeaders(doc);
+      return withSecurityHeaders(await serveDocument(env, request, url));
     }
 
     if (url.pathname === '/api/health') {

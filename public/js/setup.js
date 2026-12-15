@@ -8,6 +8,7 @@
 
 import { api } from './api.js';
 import { renderQr, copyText } from './qr.js';
+import { fillTimezoneSelect } from './ui.js';
 
 const PANELS = ['gate', '1', '2', '3', '4'];
 
@@ -15,6 +16,7 @@ export function initSetup({ onDone }) {
   const panels = new Map(PANELS.map((name) => [name, document.querySelector(`[data-panel="${name}"]`)]));
   const railItems = [...document.querySelectorAll('#wizard-rail li')];
   const msg = document.getElementById('setup-msg');
+  fillTimezoneSelect(document.getElementById('setup-tz'), 'Etc/GMT-8');
 
   let totp = null; // { secret, otpauthUri }
   let progress = null;

@@ -4,7 +4,7 @@
 
 import { api } from './api.js';
 import { renderQr, copyText } from './qr.js';
-import { applyTheme, notify } from './ui.js';
+import { applyTheme, fillTimezoneSelect, notify } from './ui.js';
 
 const $ = (id) => document.getElementById(id);
 let stagedSecret = null;
@@ -13,6 +13,7 @@ let bound = false;
 export function openSettings(onSaved) {
   const modal = $('modal-settings');
   if (!modal) return;
+  fillTimezoneSelect($('set-tz'), $('set-tz')?.value || 'Etc/GMT-8');
   modal.hidden = false;
   document.body.classList.add('modal-open');
   refresh(onSaved);
@@ -29,15 +30,14 @@ async function refresh(onSaved) {
   try {
     const res = await api.get('/api/settings');
     $('set-username').textContent = `@${res.account.username}`;
-    $('set-github-id').textContent = `GitHub ID ${res.account.github_id}`;
     const avatar = $('set-avatar');
     if (res.account.avatar_url) {
-      avatar.src = res.account.avatar_url;
+      avatar.src = '/api/avatar';
       avatar.hidden = false;
     } else {
       avatar.hidden = true;
     }
-    $('set-tz').value = res.settings.timezone;
+    fillTimezoneSelect($('set-tz'), res.settings.timezone);
     $('set-theme').value = res.settings.theme;
     $('rotate-idle').hidden = Boolean(res.totp.rotation_pending);
     $('rotate-flow').hidden = !res.totp.rotation_pending;
@@ -70,17 +70,21 @@ export function bindSettingsEvents({ onSaved, onSignedOut }) {
     if (event.key === 'Escape') closeSettings();
   });
 
-  $('btn-save-settings')?.addEventListener('click', async () => {
+  // Preferences apply immediately; there is no save button.
+  async function patchPreferences(patch) {
     try {
-      const timezone = $('set-tz').value.trim();
-      const theme = $('set-theme').value;
-      const res = await api.patch('/api/settings', { timezone, theme });
-      applyTheme(res.updated.theme ?? theme);
-      notify('设置已保存。', 'ok');
+      const res = await api.patch('/api/settings', patch);
+      if (res.updated.theme) applyTheme(res.updated.theme);
       onSaved?.(res.updated);
     } catch (error) {
       notify(error.message, 'error');
+      refresh(onSaved);
     }
+  }
+  $('set-tz')?.addEventListener('change', (event) => patchPreferences({ timezone: event.target.value }));
+  $('set-theme')?.addEventListener('change', (event) => {
+    applyTheme(event.target.value);
+    patchPreferences({ theme: event.target.value });
   });
 
   $('btn-rotate-totp')?.addEventListener('click', () => {

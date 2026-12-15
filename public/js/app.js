@@ -9,7 +9,7 @@
 import { api } from './api.js';
 import { renderMarkdown } from './markdown.js';
 import { createNavigation } from './navigation.js';
-import { applyTheme, cycleTheme, fatal, notify, show } from './ui.js';
+import { applyTheme, fatal, notify, show, timezoneLabel } from './ui.js';
 import { bindSettingsEvents, closeSettings, openSettings } from './settings.js';
 
 const $ = (id) => document.getElementById(id);
@@ -18,6 +18,7 @@ const state = {
   timezone: 'UTC',
   list: [],
   index: -1,
+  latestId: null,
 };
 
 let navigation = null;
@@ -31,7 +32,7 @@ let formatterZone = null;
 function formatWhen(unixSeconds) {
   if (formatterZone !== state.timezone || !formatter) {
     try {
-      formatter = new Intl.DateTimeFormat(undefined, {
+      formatter = new Intl.DateTimeFormat('zh-CN', {
         timeZone: state.timezone,
         year: 'numeric',
         month: 'long',
@@ -68,9 +69,22 @@ function paint(article) {
   const time = $('article-time');
   time.textContent = formatWhen(article.created_at);
   time.dateTime = new Date(article.created_at * 1000).toISOString();
-  $('article-tz').textContent = state.timezone;
-  renderMarkdown($('article-body'), article.content);
+  $('article-tz').textContent = timezoneLabel(state.timezone);
+  // The upload guide's example repeats the title as a leading H1 in the
+  // Markdown; the page already shows the title, so drop an identical one.
+  const body = String(article.content ?? '').replace(
+    /^\s*#\s+(.+?)\s*(?:\r?\n|$)/,
+    (line, heading) => (heading.trim() === String(article.title ?? '').trim() ? '' : line)
+  );
+  renderMarkdown($('article-body'), body);
   window.scrollTo(0, 0);
+}
+
+/** “最新文章” is a way back, so it only appears when there is somewhere
+ *  to go back to: never on the newest article itself. */
+function updatePager(articleId) {
+  const latest = $('btn-latest');
+  if (latest) latest.hidden = Boolean(state.latestId && articleId === state.latestId);
 }
 
 async function loadById(id) {
@@ -79,6 +93,7 @@ async function loadById(id) {
     const res = await api.get(`/api/articles/${encodeURIComponent(id)}`);
     paint(res.article);
     state.index = state.list.findIndex((item) => item.id === res.article.id);
+    updatePager(res.article.id);
     navigation?.markSelected(res.article.id);
   } catch (error) {
     notify(`无法打开这篇文章：${error.message}`, 'error');
@@ -96,9 +111,14 @@ async function loadLatest() {
       showEmpty();
       return;
     }
+    state.latestId = res.article.id;
     paint(res.article);
     state.index = state.list.findIndex((item) => item.id === res.article.id);
-    if (state.index < 0) state.list.unshift({ id: res.article.id });
+    if (state.index < 0) {
+      state.list.unshift({ id: res.article.id });
+      state.index = 0;
+    }
+    updatePager(res.article.id);
     navigation?.markSelected(res.article.id);
   } catch (error) {
     notify(`首页加载失败：${error.message}`, 'error');
@@ -132,22 +152,33 @@ window.addEventListener('hashchange', () => {
 // --------------------------------------------------------------------------
 // app wiring
 // --------------------------------------------------------------------------
-function wireApp() {
-  const layout = $('layout');
+function setArchiveOpen(expanded, remember = true) {
+  const open = Boolean(expanded);
+  // The state lives on the whole app, not just the layout: the top bar,
+  // reader and travelling toggle all move from the same class.
+  $('view-app')?.classList.toggle('archive-open', open);
+  $('layout')?.classList.toggle('expanded', open);
+  $('layout')?.classList.toggle('collapsed', !open);
   const toggle = $('btn-toggle-archive');
-  toggle?.addEventListener('click', () => {
-    const expanded = layout?.classList.toggle('expanded');
-    layout?.classList.toggle('collapsed', !expanded);
-    toggle.setAttribute('aria-expanded', String(Boolean(expanded)));
+  toggle?.setAttribute('aria-expanded', String(open));
+  if (toggle) toggle.title = open ? '收起时间归档' : '展开时间归档';
+  if (remember) {
     try {
-      localStorage.setItem('infotoday.archive.open', expanded ? '1' : '0');
+      localStorage.setItem('infotoday.archive.open', open ? '1' : '0');
     } catch {
       /* storage may be blocked */
     }
+  }
+}
+
+function wireApp() {
+  const toggle = $('btn-toggle-archive');
+  toggle?.addEventListener('click', () => {
+    setArchiveOpen(!$('view-app')?.classList.contains('archive-open'));
   });
 
   try {
-    if (localStorage.getItem('infotoday.archive.open') === '1') toggle?.click();
+    if (localStorage.getItem('infotoday.archive.open') === '1') setArchiveOpen(true, false);
   } catch {
     /* ignore */
   }
@@ -157,10 +188,6 @@ function wireApp() {
   $('btn-latest')?.addEventListener('click', () => {
     location.hash = '#/';
     loadLatest();
-  });
-  $('btn-theme-quick')?.addEventListener('click', () => {
-    const next = cycleTheme();
-    api.patch('/api/settings', { theme: next === 'dark' ? 'dark' : 'light' }).catch(() => {});
   });
   $('btn-settings')?.addEventListener('click', () => openSettings(onSettingsSaved));
 
@@ -178,32 +205,53 @@ async function onSettingsSaved(updated) {
   if (updated?.timezone) {
     state.timezone = updated.timezone;
     if (navigation) await navigation.load().catch(() => {});
+    route();
   }
-  route();
+}
+
+/** The Worker normally serves the avatar in the document itself; this only
+ *  covers a document that arrived without one (local static serving). */
+function showBootAvatar(user) {
+  const stack = document.querySelector('.boot-stack');
+  if (!stack || !user?.avatar_url || stack.querySelector('.boot-avatar')) return;
+  const img = document.createElement('img');
+  img.className = 'boot-avatar';
+  img.alt = '';
+  img.width = 80;
+  img.height = 80;
+  img.src = '/api/avatar';
+  stack.insertBefore(img, stack.firstChild);
 }
 
 async function startReader() {
-  show('app');
+  // The loading screen stays up until the archive and the first article are
+  // in, so the page arrives finished instead of assembling itself in view.
   wireApp();
 
   try {
     const list = await api.get('/api/articles?limit=100&page=1');
     state.list = list.items ?? [];
+    state.latestId = state.list[0]?.id ?? null;
     const meta = $('topbar-meta');
-    if (meta) meta.textContent = `${list.total} 篇文章`;
+    if (meta) meta.textContent = `全站共${list.total ?? state.list.length}篇文章`;
   } catch {
     state.list = [];
   }
 
   navigation = createNavigation($('archive-tree'), (item) => {
     location.hash = `#/article/${item.id}`;
+    if (window.matchMedia('(max-width: 900px)').matches) setArchiveOpen(false);
   });
   try {
     await navigation.load();
   } catch (error) {
     notify(`归档加载失败：${error.message}`, 'error');
   }
-  await route();
+  try {
+    await route();
+  } finally {
+    show('app');
+  }
 }
 
 // --------------------------------------------------------------------------
@@ -227,6 +275,15 @@ async function boot() {
     const wizard = initSetup({ onDone: () => boot() });
     try {
       await wizard.refresh();
+      // The OAuth callback reports failures via #/login-denied?reason=...;
+      // during initialization the wizard must surface that reason instead of
+      // silently showing the GitHub step again.
+      const reason = new URLSearchParams((location.hash.split('?')[1] ?? '')).get('reason');
+      const msg = $('setup-msg');
+      if (reason && msg) {
+        msg.textContent = `GitHub 授权未完成：${reason}`;
+        msg.className = 'form-msg error';
+      }
     } catch (error) {
       fatal('无法进入初始化向导', error.message);
     }
@@ -246,6 +303,7 @@ async function boot() {
   }
 
   // 3. logged in -> read
+  showBootAvatar(bootstrap.user);
   await startReader();
 }
 

@@ -63,3 +63,50 @@ export function notify(text, kind = 'info') {
   clearTimeout(toastTimer);
   toastTimer = setTimeout(() => note.classList.remove('visible'), 4500);
 }
+
+// ---------------------------------------------------------------------------
+// Time zone as a plain UTC offset. Stored as the matching Etc/GMT IANA zone
+// (note the inverted sign) so the server and Intl keep working unchanged.
+// ---------------------------------------------------------------------------
+export function offsetZone(hours) {
+  if (hours === 0) return 'UTC';
+  return `Etc/GMT${hours > 0 ? '-' : '+'}${Math.abs(hours)}`;
+}
+
+export function timezoneOffsetHours(timeZone) {
+  const name = String(timeZone ?? 'UTC').trim();
+  const etc = /^Etc\/GMT([+-])(\d{1,2})$/.exec(name);
+  if (etc) return (etc[1] === '-' ? 1 : -1) * Number(etc[2]);
+  if (!name || name === 'UTC' || name === 'GMT') return 0;
+  try {
+    const now = new Date();
+    const parts = Object.fromEntries(
+      new Intl.DateTimeFormat('en-US', {
+        timeZone: name, hourCycle: 'h23', year: 'numeric', month: '2-digit',
+        day: '2-digit', hour: '2-digit', minute: '2-digit', second: '2-digit',
+      }).formatToParts(now).map((p) => [p.type, Number(p.value)])
+    );
+    const asUtc = Date.UTC(parts.year, parts.month - 1, parts.day, parts.hour % 24, parts.minute, parts.second);
+    return Math.max(-12, Math.min(14, Math.round((asUtc - Math.floor(now / 1000) * 1000) / 3600000)));
+  } catch {
+    return 0;
+  }
+}
+
+export function timezoneLabel(timeZone) {
+  const hours = timezoneOffsetHours(timeZone);
+  return hours === 0 ? 'UTC' : `UTC${hours > 0 ? '+' : ''}${hours}`;
+}
+
+export function fillTimezoneSelect(select, current) {
+  if (!select) return;
+  if (select.options.length === 0) {
+    for (let hours = -12; hours <= 14; hours += 1) {
+      const option = document.createElement('option');
+      option.value = offsetZone(hours);
+      option.textContent = hours === 0 ? 'UTC' : `UTC${hours > 0 ? '+' : ''}${hours}`;
+      select.appendChild(option);
+    }
+  }
+  select.value = offsetZone(timezoneOffsetHours(current));
+}

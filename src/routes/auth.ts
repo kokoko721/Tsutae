@@ -185,6 +185,36 @@ export async function getMe(ctx: RouteCtx): Promise<Response> {
   });
 }
 
+/**
+ * GET /api/avatar — the bound GitHub picture, served from this origin.
+ *
+ * The loading screen is built around it, so it cannot depend on a third
+ * party being reachable from wherever the reader happens to be. Signed-in
+ * only, and only ever the avatar host GitHub itself gave us.
+ */
+export async function getAvatar(ctx: RouteCtx): Promise<Response> {
+  const { user } = await requireAuth(ctx.env, ctx.request);
+  if (!user.avatar_url) throw errors.notFound('No avatar');
+  let upstream: URL;
+  try {
+    upstream = new URL(user.avatar_url);
+  } catch {
+    throw errors.notFound('No avatar');
+  }
+  if (upstream.protocol !== 'https:' || upstream.hostname !== 'avatars.githubusercontent.com') {
+    throw errors.notFound('No avatar');
+  }
+  upstream.searchParams.set('s', '160');
+  const image = await fetch(upstream.toString(), { headers: { Accept: 'image/*' } });
+  if (!image.ok || !image.body) throw errors.notFound('No avatar');
+  return new Response(image.body, {
+    headers: {
+      'Content-Type': image.headers.get('Content-Type') ?? 'image/png',
+      'Cache-Control': 'private, max-age=86400',
+    },
+  });
+}
+
 export const authRoutes: Record<string, (ctx: RouteCtx) => Promise<Response>> = {
   'GET /api/bootstrap': getBootstrapRoute,
   'GET /auth/github/start': getLoginStart,
@@ -192,4 +222,5 @@ export const authRoutes: Record<string, (ctx: RouteCtx) => Promise<Response>> = 
   'POST /api/logout': postLogout,
   'POST /api/logout-all': postLogoutAll,
   'GET /api/me': getMe,
+  'GET /api/avatar': getAvatar,
 };

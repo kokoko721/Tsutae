@@ -5,6 +5,8 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex, nofollow">
 <meta name="referrer" content="no-referrer">
+<meta name="theme-color" media="(prefers-color-scheme: light)" content="#ffffff">
+<meta name="theme-color" media="(prefers-color-scheme: dark)" content="#000000">
 <title>InfoToday</title>
 <link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="/vendor/hljs-github.css" id="hljs-light">
@@ -14,8 +16,15 @@
 <body>
 <noscript><p class="noscript">该站点需要启用 JavaScript 才能阅读。</p></noscript>
 
-<!-- boot / errors -->
-<div id="view-boot" class="center-note">加载中…</div>
+<!-- boot / errors. The Worker drops the signed-in GitHub avatar in at the
+     marker below before serving this document; signed out, the dots are
+     all there is. -->
+<div id="view-boot" role="status" aria-label="正在加载">
+  <div class="boot-stack">
+    <!--infotoday-boot-avatar-->
+    <div class="boot-dots" aria-hidden="true"><span></span><span></span><span></span></div>
+  </div>
+</div>
 <div id="view-error" class="center-note" hidden>
   <h1 id="error-title">无法访问</h1>
   <p id="error-text" class="muted"></p>
@@ -24,8 +33,7 @@
 <!-- ================= login ================= -->
 <section id="view-login" class="center-stage" hidden>
   <div class="login-card">
-    <h1 class="brand-title">InfoToday</h1>
-    <p class="muted">私人信息阅读站，仅允许绑定的 GitHub 账号登录。</p>
+    <svg class="login-lock" width="46" height="46" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 10.5V8a5 5 0 0 1 10 0v2.5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/><rect x="4.5" y="10.5" width="15" height="10" rx="2.5" fill="currentColor"/></svg>
     <a class="btn primary" href="/auth/github/start">使用 GitHub 登录</a>
     <p id="login-denied" class="error-text" hidden></p>
   </div>
@@ -63,7 +71,7 @@
 
     <!-- step 1 github -->
     <div class="wizard-panel" data-panel="1" hidden>
-      <h2>STEP 01 · 绑定 GitHub 账号</h2>
+      <h2>绑定 GitHub 账号</h2>
       <p id="oauth-bound" hidden>已绑定：<strong></strong></p>
       <p class="muted">站点今后只允许该数字 ID 对应的账号登录。用户名改名不影响身份。</p>
       <a class="btn primary" id="btn-oauth" href="/api/setup/github/start">前往 GitHub 授权</a>
@@ -72,7 +80,7 @@
 
     <!-- step 2 totp secret -->
     <div class="wizard-panel" data-panel="2" hidden>
-      <h2>STEP 02 · 生成上传用 TOTP 密钥</h2>
+      <h2>生成上传用 TOTP 密钥</h2>
       <p class="muted">该密钥用于 AI Agent（如 Muse）调用上传接口，与你验证器中的码同源。</p>
       <div class="totp-grid">
         <div id="qr-box" class="qr-box" aria-label="TOTP 二维码"></div>
@@ -92,7 +100,7 @@
 
     <!-- step 3 verify -->
     <div class="wizard-panel" data-panel="3" hidden>
-      <h2>STEP 03 · 验证 TOTP</h2>
+      <h2>验证 TOTP</h2>
       <p class="muted">请输入验证器当前显示的 6 位动态码。</p>
       <form id="totp-verify-form">
         <input id="totp-code" inputmode="numeric" autocomplete="one-time-code" maxlength="6" pattern="[0-9]*" placeholder="000000" required>
@@ -102,15 +110,9 @@
 
     <!-- step 4 prefs -->
     <div class="wizard-panel" data-panel="4" hidden>
-      <h2>STEP 04 · 时区与主题</h2>
-      <label for="setup-tz">显示时区（IANA 名称）</label>
-      <input id="setup-tz" list="tzlist" value="Asia/Shanghai" autocomplete="off">
-      <datalist id="tzlist">
-        <option value="Asia/Shanghai"></option><option value="Asia/Taipei"></option>
-        <option value="Asia/Tokyo"></option><option value="Europe/London"></option>
-        <option value="Europe/Berlin"></option><option value="America/New_York"></option>
-        <option value="America/Los_Angeles"></option><option value="UTC"></option>
-      </datalist>
+      <h2>时区与主题</h2>
+      <label for="setup-tz">显示时区</label>
+      <select id="setup-tz"></select>
       <label for="setup-theme">主题</label>
       <select id="setup-theme">
         <option value="system">跟随系统</option>
@@ -128,28 +130,26 @@
 <!-- ================= reading app ================= -->
 <section id="view-app" hidden>
   <header class="topbar">
-    <button class="icon-btn" id="btn-toggle-archive" aria-expanded="false" aria-controls="archive" title="展开时间归档">☰</button>
-    <a class="brand-title small" href="#/">InfoToday</a>
-    <div class="topbar-right">
-      <span id="topbar-meta" class="muted"></span>
-      <button class="icon-btn" id="btn-theme-quick" title="切换深浅色">◐</button>
-    </div>
+    <span class="topbar-meta" id="topbar-meta"></span>
   </header>
+  <!-- Kept outside both bars so it can travel with the sidebar: at the
+       top bar's left when closed, at the sidebar header's right when open. -->
+  <button class="icon-btn archive-toggle" id="btn-toggle-archive" aria-expanded="false" aria-controls="archive" title="展开时间归档"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="3"/><path d="M9.5 5v14"/></svg></button>
 
   <div class="layout collapsed" id="layout">
     <aside class="sidebar" id="archive" aria-label="时间归档">
+      <div class="sidebar-head"><a class="sidebar-title" href="#/">InfoToday</a></div>
       <div class="sidebar-scroll" id="archive-tree">
-        <p class="muted pad">加载中…</p>
+        
       </div>
       <div class="sidebar-footer">
-        <button class="btn ghost block" id="btn-settings">设置</button>
+        <button class="settings-btn" id="btn-settings" aria-label="设置" title="设置"><svg width="25" height="25" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" aria-hidden="true"><path d="M9.87 5.12 L10.85 4.89 L10.99 2.86 L13.01 2.86 L13.15 4.89 L14.13 5.12 L15.36 5.63 L16.22 6.16 L17.75 4.82 L19.18 6.25 L17.84 7.78 L18.37 8.64 L18.88 9.87 L19.11 10.85 L21.14 10.99 L21.14 13.01 L19.11 13.15 L18.88 14.13 L18.37 15.36 L17.84 16.22 L19.18 17.75 L17.75 19.18 L16.22 17.84 L15.36 18.37 L14.13 18.88 L13.15 19.11 L13.01 21.14 L10.99 21.14 L10.85 19.11 L9.87 18.88 L8.64 18.37 L7.78 17.84 L6.25 19.18 L4.82 17.75 L6.16 16.22 L5.63 15.36 L5.12 14.13 L4.89 13.15 L2.86 13.01 L2.86 10.99 L4.89 10.85 L5.12 9.87 L5.63 8.64 L6.16 7.78 L4.82 6.25 L6.25 4.82 L7.78 6.16 L8.64 5.63 Z"/><circle cx="12" cy="12" r="3.1"/></svg></button>
       </div>
     </aside>
 
     <main class="reader" id="reader">
       <div id="reader-empty" class="center-note" hidden>
-        <h2>还没有任何内容</h2>
-        <p class="muted">让你的 AI Agent 用 TOTP 认证向 <code>POST /api/upload</code> 上传第一篇 Markdown。</p>
+        <h2>还没有内容</h2>
       </div>
       <article id="article" hidden>
         <h1 id="article-title"></h1>
@@ -159,9 +159,9 @@
         </div>
         <div id="article-body" class="markdown-body"></div>
         <nav class="pager">
-          <button class="btn" id="btn-older" type="button">更早 →</button>
-          <button class="btn ghost" id="btn-latest" type="button">最新文章</button>
-          <button class="btn" id="btn-newer" type="button">← 更新</button>
+          <button class="btn" id="btn-older" type="button">更早一篇</button>
+          <button class="btn ghost" id="btn-latest" type="button" hidden>最新文章</button>
+          <button class="btn" id="btn-newer" type="button">更新一篇</button>
         </nav>
       </article>
     </main>
@@ -173,38 +173,34 @@
   <div class="modal-card">
     <header class="modal-head">
       <h1 id="settings-title">设置</h1>
-      <button class="icon-btn" id="btn-close-settings" aria-label="关闭">✕</button>
+      <button class="icon-btn" id="btn-close-settings" aria-label="关闭"><svg width="13" height="13" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M2 2l10 10M12 2L2 12"/></svg></button>
     </header>
 
     <div class="modal-body">
       <section class="setting-block">
-        <h2>GitHub 绑定账号</h2>
         <div class="account-row">
-          <img id="set-avatar" alt="" width="40" height="40">
-          <div>
-            <div id="set-username" class="strong"></div>
-            <div id="set-github-id" class="muted mono"></div>
-          </div>
+          <img id="set-avatar" alt="" width="52" height="52">
+          <div id="set-username" class="strong"></div>
         </div>
-        <p class="hint">身份以 GitHub 数字 ID 判定，改名不影响登录。</p>
+      </section>
+
+      <section class="setting-block rows">
+        <div class="setting-row">
+          <label for="set-tz">时区</label>
+          <select id="set-tz"></select>
+        </div>
+        <div class="setting-row">
+          <label for="set-theme">主题</label>
+          <select id="set-theme">
+            <option value="system">跟随系统</option>
+            <option value="light">浅色模式</option>
+            <option value="dark">深色模式</option>
+          </select>
+        </div>
       </section>
 
       <section class="setting-block">
-        <h2>显示与偏好</h2>
-        <label for="set-tz">时区</label>
-        <input id="set-tz" list="tzlist" autocomplete="off">
-        <label for="set-theme">主题</label>
-        <select id="set-theme">
-          <option value="system">跟随系统</option>
-          <option value="light">浅色模式</option>
-          <option value="dark">深色模式</option>
-        </select>
-        <button class="btn primary" id="btn-save-settings" type="button">保存</button>
-      </section>
-
-      <section class="setting-block">
-        <h2>上传密钥（TOTP）</h2>
-        <p class="muted">重新生成后旧密钥立即失效，需要把新密钥重新交给 AI Agent。</p>
+        <h2>上传密钥</h2>
         <div id="rotate-idle">
           <button class="btn" id="btn-rotate-totp" type="button">重新生成 TOTP 密钥</button>
         </div>
@@ -233,11 +229,10 @@
         </div>
       </section>
 
-      <section class="setting-block danger">
-        <h2>会话</h2>
+      <div class="session-actions">
         <button class="btn" id="btn-signout" type="button">退出登录</button>
-        <button class="btn ghost" id="btn-signout-all" type="button">注销所有设备</button>
-      </section>
+        <button class="btn ghost danger-text" id="btn-signout-all" type="button">注销所有设备</button>
+      </div>
     </div>
   </div>
 </div>
