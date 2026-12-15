@@ -437,11 +437,11 @@ a.brand-title:hover { text-decoration: none; }
   letter-spacing: -.01em;
   min-height: 44px;
   padding: 10px 12px 10px 6px;
-  border-radius: 10px;
   text-align: left;
   cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
 }
-.tree-branch-head:hover { background: var(--fill); }
+#archive-tree .tree-branch-head[aria-expanded="true"] { color: var(--link); }
 .tree-branch-head::before {
   content: "";
   flex: none;
