@@ -1505,3 +1505,5 @@ body.share-mode #comment-section { display: none !important; }
   border-radius: 6px; padding: 0 6px; font-size: 12px; line-height: 18px;
   margin-left: 2px; flex: none;
 }
+
+.comment-highlight { background: var(--surface-muted, rgba(0,113,227,.12)); border-radius: 12px; transition: background .4s; }

@@ -6,10 +6,10 @@
  * account sees its own account row and sign-out.
  */
 
-import { api } from './api.js?v=20261217u';
-import { renderQr, copyText } from './qr.js?v=20261217u';
-import { applySiteTitle, applyTheme, fillTimezoneSelect, notify } from './ui.js?v=20261217u';
-import { LANGUAGES, applyLanguage } from './i18n.js?v=20261217u';
+import { api } from './api.js?v=20261217v';
+import { renderQr, copyText } from './qr.js?v=20261217v';
+import { applySiteTitle, applyTheme, fillTimezoneSelect, notify } from './ui.js?v=20261217v';
+import { LANGUAGES, applyLanguage } from './i18n.js?v=20261217v';
 
 const $ = (id) => document.getElementById(id);
 let stagedSecret = null;
@@ -790,7 +790,16 @@ export function bindSettingsEvents({ onSaved, onSignedOut }) {
       row.insertAdjacentHTML('beforeend', CHEVRON_SVG);
       row.addEventListener('click', () => {
         closeSettings();
-        location.hash = `#/article/${comment.article_id}`;
+        sessionStorage.setItem('tsutae.focusComment', JSON.stringify({
+          article_id: comment.article_id,
+          comment_id: comment.id,
+          parent_id: comment.parent_id,
+        }));
+        if (location.hash === `#/article/${comment.article_id}`) {
+          window.dispatchEvent(new Event('tsutae:focus-comment'));
+        } else {
+          location.hash = `#/article/${comment.article_id}`;
+        }
       });
       list.append(row);
     }

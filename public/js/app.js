@@ -6,12 +6,12 @@
  * that navigation. No categories, no tags, no multi-level sections.
  */
 
-import { api } from './api.js?v=20261217u';
-import { renderMarkdown } from './markdown.js?v=20261217u';
-import { createNavigation } from './navigation.js?v=20261217u';
-import { applySiteTitle, applyTheme, fatal, notify, show, timezoneLabel } from './ui.js?v=20261217u';
-import { bindSettingsEvents, closeSettings, openSettings } from './settings.js?v=20261217u';
-import { BANNER_TEXT, LANGUAGES, applyLanguage, browserLanguage } from './i18n.js?v=20261217u';
+import { api } from './api.js?v=20261217v';
+import { renderMarkdown } from './markdown.js?v=20261217v';
+import { createNavigation } from './navigation.js?v=20261217v';
+import { applySiteTitle, applyTheme, fatal, notify, show, timezoneLabel } from './ui.js?v=20261217v';
+import { bindSettingsEvents, closeSettings, openSettings } from './settings.js?v=20261217v';
+import { BANNER_TEXT, LANGUAGES, applyLanguage, browserLanguage } from './i18n.js?v=20261217v';
 
 const $ = (id) => document.getElementById(id);
 
@@ -138,6 +138,7 @@ async function loadInteractions(articleId) {
   if (cached && Date.now() - cached.at < INTERACTIONS_CACHE_TTL) {
     state.interactions = cached.data;
     if (cached.data.enabled) paintInteractions();
+    focusPendingComment();
     return;
   }
   try {
@@ -147,6 +148,7 @@ async function loadInteractions(articleId) {
     if (!res.enabled) return;
     state.interactions = res;
     paintInteractions();
+    focusPendingComment();
   } catch (error) {
     // Interactions are an enhancement; the article still reads fine.
     console.error('interactions failed to load', error);
@@ -182,6 +184,36 @@ async function loadMoreComments() {
     loadingMoreComments = false;
   }
 }
+
+async function focusPendingComment() {
+  let pending = null;
+  try {
+    pending = JSON.parse(sessionStorage.getItem('tsutae.focusComment') ?? 'null');
+  } catch { /* ignore */ }
+  if (!pending || pending.article_id !== state.articleId || !state.interactions) return;
+  sessionStorage.removeItem('tsutae.focusComment');
+  state.commentsOpen = true;
+  if (pending.parent_id) state.openReplies.add(pending.parent_id);
+  paintInteractions();
+  let node = document.querySelector(`[data-comment-id="${pending.comment_id}"]`);
+  let guard = 0;
+  while (!node && state.interactions.comments_has_more && guard < 25) {
+    guard += 1;
+    await loadMoreComments();
+    if (pending.parent_id) state.openReplies.add(pending.parent_id);
+    paintInteractions();
+    node = document.querySelector(`[data-comment-id="${pending.comment_id}"]`);
+  }
+  $('comment-section')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  if (node) {
+    setTimeout(() => {
+      node.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      node.classList.add('comment-highlight');
+      setTimeout(() => node.classList.remove('comment-highlight'), 2400);
+    }, 350);
+  }
+}
+window.addEventListener('tsutae:focus-comment', () => { focusPendingComment(); });
 
 function paintInteractions() {
   const data = state.interactions;
@@ -246,6 +278,7 @@ function sortPinned() {
 function commentNode(comment, isReply) {
   const item = document.createElement('div');
   item.className = isReply ? 'comment-item reply-item' : 'comment-item';
+  item.dataset.commentId = comment.id;
   if (comment.author.avatar_url) {
     const img = document.createElement('img');
     img.src = comment.author.avatar_url;
@@ -1052,7 +1085,7 @@ async function boot() {
   // 1. site not initialized yet -> wizard (backend decides, not the browser)
   if (!bootstrap.initialized) {
     show('setup');
-    const { initSetup } = await import('./setup.js?v=20261217u');
+    const { initSetup } = await import('./setup.js?v=20261217v');
     const wizard = initSetup({ onDone: () => boot() });
     try {
       await wizard.refresh();
