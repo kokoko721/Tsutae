@@ -38,7 +38,12 @@ export function applySiteTitle(title) {
   const value = String(title ?? '').trim() || 'Tsutae';
   document.title = value;
   const node = document.querySelector('.sidebar-title');
-  if (node) node.textContent = value;
+  if (node) {
+    node.setAttribute('aria-label', value);
+    const logo = node.querySelector('.sidebar-logo');
+    if (logo) logo.alt = value;
+    else node.textContent = value;
+  }
   return value;
 }
 

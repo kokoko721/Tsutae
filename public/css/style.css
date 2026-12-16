@@ -390,6 +390,18 @@ a.brand-title:hover { text-decoration: none; }
   white-space: nowrap;
 }
 .sidebar-title:hover { text-decoration: none; }
+.sidebar-logo {
+  display: block;
+  height: 26px;
+  width: auto;
+  /* The logo artwork is white on transparent; invert it on light themes. */
+  filter: invert(1);
+}
+html[data-theme="dark"] .sidebar-logo,
+html[data-resolved-theme="dark"] .sidebar-logo { filter: none; }
+@media (prefers-color-scheme: dark) {
+  html[data-theme="system"]:not([data-resolved-theme]) .sidebar-logo { filter: none; }
+}
 .sidebar-scroll {
   overflow-y: auto;
   flex: 1;
