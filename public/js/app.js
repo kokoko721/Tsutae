@@ -6,14 +6,18 @@
  * that navigation. No categories, no tags, no multi-level sections.
  */
 
-import { api } from './api.js?v=20261217q';
-import { renderMarkdown } from './markdown.js?v=20261217q';
-import { createNavigation } from './navigation.js?v=20261217q';
-import { applySiteTitle, applyTheme, fatal, notify, show, timezoneLabel } from './ui.js?v=20261217q';
-import { bindSettingsEvents, closeSettings, openSettings } from './settings.js?v=20261217q';
-import { BANNER_TEXT, LANGUAGES, applyLanguage, browserLanguage } from './i18n.js?v=20261217q';
+import { api } from './api.js?v=20261217r';
+import { renderMarkdown } from './markdown.js?v=20261217r';
+import { createNavigation } from './navigation.js?v=20261217r';
+import { applySiteTitle, applyTheme, fatal, notify, show, timezoneLabel } from './ui.js?v=20261217r';
+import { bindSettingsEvents, closeSettings, openSettings } from './settings.js?v=20261217r';
+import { BANNER_TEXT, LANGUAGES, applyLanguage, browserLanguage } from './i18n.js?v=20261217r';
 
 const $ = (id) => document.getElementById(id);
+
+// A share link must never flash the navigation, not even for one frame:
+// hide it before bootstrap paints anything.
+if (/^#\/share\//.test(location.hash)) document.body.classList.add('share-mode');
 
 const state = {
   timezone: 'UTC',
@@ -748,6 +752,7 @@ async function loadShare(token) {
     const res = await api.get(`/api/share/${encodeURIComponent(token)}`);
     if (seq !== loadSeq) return;
     state.shareMode = true;
+    document.body.classList.add('share-mode');
     paint(res.article);
     state.index = -1;
     // Only this article: no archive, no pager, no interactions.
@@ -985,7 +990,7 @@ async function boot() {
   // 1. site not initialized yet -> wizard (backend decides, not the browser)
   if (!bootstrap.initialized) {
     show('setup');
-    const { initSetup } = await import('./setup.js?v=20261217q');
+    const { initSetup } = await import('./setup.js?v=20261217r');
     const wizard = initSetup({ onDone: () => boot() });
     try {
       await wizard.refresh();

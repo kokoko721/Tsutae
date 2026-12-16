@@ -1491,3 +1491,11 @@ input.level-name-input {
   text-align: center;
   margin: 0;
 }
+
+/* Share links show only the article: no navigation from the first frame. */
+body.share-mode .archive-toggle,
+body.share-mode .topbar-meta,
+body.share-mode .sidebar,
+body.share-mode .pager,
+body.share-mode #interaction-bar,
+body.share-mode #comment-section { display: none !important; }
