@@ -1085,6 +1085,7 @@ html[data-theme="dark"] .role-badge.admin .role-seal { color: #f0c420; }
   position: relative;
   display: flex;
   align-items: center;
+  justify-content: space-between;
   gap: 12px;
   background: var(--bg-elev);
   border-radius: 12px;
@@ -1108,7 +1109,7 @@ html[data-resolved-theme="dark"] .language-select-wrap { background: #2c2c2e; }
   cursor: pointer;
   padding: 0 44px;
 }
-.language-check, .language-chevron { pointer-events: none; }
+.language-check, .language-chevron { pointer-events: none; position: relative; z-index: 1; }
 .language-check, .language-chevron { flex: none; color: var(--fg); }
 .language-select-wrap select:focus { box-shadow: none; outline: none; }
 #btn-language-continue {

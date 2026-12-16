@@ -6,7 +6,7 @@
  * comments, nicknames, titles) is never touched.
  */
 
-import { LOCALES } from './locales.js?v=20261216o';
+import { LOCALES } from './locales.js?v=20261216p';
 
 export const LANGUAGES = [
   { code: 'zh-Hans', name: '简体中文' },
