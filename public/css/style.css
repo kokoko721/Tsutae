@@ -1082,6 +1082,7 @@ html[data-theme="dark"] .role-badge.admin .role-seal { color: #f0c420; }
 .language-banner-controls { margin-top: 22px; align-items: stretch; }
 .language-select-wrap {
   flex: 1;
+  position: relative;
   display: flex;
   align-items: center;
   gap: 12px;
@@ -1092,7 +1093,11 @@ html[data-theme="dark"] .role-badge.admin .role-seal { color: #f0c420; }
 }
 html[data-resolved-theme="dark"] .language-select-wrap { background: #2c2c2e; }
 .language-select-wrap select {
-  flex: 1;
+  /* The whole box is the tap target, not just the text line. */
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
   appearance: none;
   border: 0;
   background: transparent;
@@ -1101,7 +1106,9 @@ html[data-resolved-theme="dark"] .language-select-wrap { background: #2c2c2e; }
   font-family: inherit;
   outline: none;
   cursor: pointer;
+  padding: 0 44px;
 }
+.language-check, .language-chevron { pointer-events: none; }
 .language-check, .language-chevron { flex: none; color: var(--fg); }
 .language-select-wrap select:focus { box-shadow: none; outline: none; }
 #btn-language-continue {
