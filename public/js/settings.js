@@ -6,10 +6,10 @@
  * account sees its own account row and sign-out.
  */
 
-import { api } from './api.js?v=20261217n';
-import { renderQr, copyText } from './qr.js?v=20261217n';
-import { applySiteTitle, applyTheme, fillTimezoneSelect, notify } from './ui.js?v=20261217n';
-import { LANGUAGES, applyLanguage } from './i18n.js?v=20261217n';
+import { api } from './api.js?v=20261217o';
+import { renderQr, copyText } from './qr.js?v=20261217o';
+import { applySiteTitle, applyTheme, fillTimezoneSelect, notify } from './ui.js?v=20261217o';
+import { LANGUAGES, applyLanguage } from './i18n.js?v=20261217o';
 
 const $ = (id) => document.getElementById(id);
 let stagedSecret = null;
@@ -843,7 +843,7 @@ export function bindSettingsEvents({ onSaved, onSignedOut }) {
     try {
       await api.patch('/api/settings', { temp_links_max_hours: Number(event.target.value) });
       notify('已保存', 'ok');
-      callbacks.onSaved?.({});
+      savedCallback?.({});
     } catch (error) {
       notify(error.message, 'error');
     }
