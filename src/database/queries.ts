@@ -167,7 +167,7 @@ export async function clearAuthorizedUsers(env: Env): Promise<void> {
 const USER_COLUMNS =
   'u.id, u.github_id, u.username, u.nickname, u.role, u.level_id, ' +
   'l.name AS level_name, l.color AS level_color, ' +
-  'u.avatar_url, u.pref_theme, u.pref_timezone, u.banned_until, u.ban_permanent, u.created_at';
+  'u.avatar_url, u.pref_theme, u.pref_timezone, u.pref_language, u.banned_until, u.ban_permanent, u.created_at';
 const USER_FROM = 'authorized_user u LEFT JOIN user_levels l ON l.id = u.level_id';
 
 /** A brand-new account from open registration. Always a regular user. */
@@ -345,13 +345,16 @@ export async function updateNickname(env: Env, id: number, nickname: string): Pr
 export async function updateUserPreferences(
   env: Env,
   id: number,
-  prefs: { theme?: string | null; timezone?: string | null }
+  prefs: { theme?: string | null; timezone?: string | null; language?: string | null }
 ): Promise<void> {
   if (prefs.theme !== undefined) {
     await run(env, 'UPDATE authorized_user SET pref_theme = ? WHERE id = ?', prefs.theme, id);
   }
   if (prefs.timezone !== undefined) {
     await run(env, 'UPDATE authorized_user SET pref_timezone = ? WHERE id = ?', prefs.timezone, id);
+  }
+  if (prefs.language !== undefined) {
+    await run(env, 'UPDATE authorized_user SET pref_language = ? WHERE id = ?', prefs.language, id);
   }
 }
 

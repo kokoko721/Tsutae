@@ -64,6 +64,7 @@ export interface AuthorizedUser {
   /** Own theme/timezone overrides; null follows the site setting. */
   pref_theme: string | null;
   pref_timezone: string | null;
+  pref_language: string | null;
   banned_until: number | null;
   ban_permanent: number;
   created_at: number;

@@ -11,6 +11,7 @@ import {
   validateBoolean,
   validateTimezone,
   validateTheme,
+  validateLanguage,
 } from '../utils/validation';
 import { requireAdmin, requireAuth } from '../middleware/auth';
 import {
@@ -59,6 +60,7 @@ export async function getSettings(ctx: SettingsCtx): Promise<Response> {
     settings: {
       timezone: prefs.timezone,
       theme: prefs.theme,
+      language: prefs.language,
       site_name: (await q.configGet(env, CONFIG_KEYS.siteName)) ?? DEFAULT_SITE_NAME,
       // Site switches are the administrator's business; an ordinary
       // account only ever sees its own account section.
@@ -80,6 +82,7 @@ export async function getSettings(ctx: SettingsCtx): Promise<Response> {
       avatar_url: user.avatar_url,
       pref_theme: user.pref_theme,
       pref_timezone: user.pref_timezone,
+      pref_language: user.pref_language,
       bound_at: user.created_at,
     },
     totp: isAdmin
@@ -110,6 +113,10 @@ export async function patchSettings(ctx: SettingsCtx): Promise<Response> {
   if (body.theme !== undefined) {
     updated.theme = validateTheme(body.theme);
     writes.push([CONFIG_KEYS.theme, updated.theme]);
+  }
+  if (body.language !== undefined) {
+    updated.language = validateLanguage(body.language);
+    writes.push([CONFIG_KEYS.language, updated.language]);
   }
   if (body.site_name !== undefined) {
     const name = optionalString(body, 'site_name', 80);

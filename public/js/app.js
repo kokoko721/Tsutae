@@ -6,11 +6,12 @@
  * that navigation. No categories, no tags, no multi-level sections.
  */
 
-import { api } from './api.js?v=20261216j';
-import { renderMarkdown } from './markdown.js?v=20261216j';
-import { createNavigation } from './navigation.js?v=20261216j';
-import { applySiteTitle, applyTheme, fatal, notify, show, timezoneLabel } from './ui.js?v=20261216j';
-import { bindSettingsEvents, closeSettings, openSettings } from './settings.js?v=20261216j';
+import { api } from './api.js?v=20261216k';
+import { renderMarkdown } from './markdown.js?v=20261216k';
+import { createNavigation } from './navigation.js?v=20261216k';
+import { applySiteTitle, applyTheme, fatal, notify, show, timezoneLabel } from './ui.js?v=20261216k';
+import { bindSettingsEvents, closeSettings, openSettings } from './settings.js?v=20261216k';
+import { BANNER_TEXT, LANGUAGES, applyLanguage, browserLanguage } from './i18n.js?v=20261216k';
 
 const $ = (id) => document.getElementById(id);
 
@@ -750,6 +751,66 @@ async function startReader() {
 }
 
 // --------------------------------------------------------------------------
+// language
+// --------------------------------------------------------------------------
+function initLanguage(bootstrap) {
+  const prefs = bootstrap.preferences ?? {};
+  const siteLanguage = prefs.site_language ?? 'zh-Hans';
+  const ownLanguage = prefs.own_language ?? null;
+  let guestLanguage = null;
+  try {
+    guestLanguage = localStorage.getItem('tsutae.language');
+  } catch { /* storage may be blocked */ }
+  const manual = ownLanguage ?? guestLanguage;
+  applyLanguage(manual ?? siteLanguage);
+
+  // Apple-style banner: no manual choice yet and the browser language
+  // differs from the site language. Copy is in the browser language.
+  const browser = browserLanguage();
+  if (manual || !browser || browser === siteLanguage || !bootstrap.initialized) return;
+  let dismissed = null;
+  try {
+    dismissed = localStorage.getItem('tsutae.language.banner');
+  } catch { /* ignore */ }
+  if (dismissed === `${siteLanguage}:${browser}`) return;
+  const banner = $('language-banner');
+  const text = BANNER_TEXT[browser];
+  $('language-banner-message').textContent = text.message;
+  $('btn-language-continue').textContent = text.continue;
+  const select = $('language-banner-select');
+  select.replaceChildren(
+    ...LANGUAGES.map((item) => {
+      const option = document.createElement('option');
+      option.value = item.code;
+      option.textContent = item.name;
+      return option;
+    })
+  );
+  select.value = browser;
+  banner.hidden = false;
+  $('btn-dismiss-language').onclick = () => {
+    banner.hidden = true;
+    try {
+      localStorage.setItem('tsutae.language.banner', `${siteLanguage}:${browser}`);
+    } catch { /* ignore */ }
+  };
+  $('btn-language-continue').onclick = async () => {
+    const chosen = select.value;
+    banner.hidden = true;
+    applyLanguage(chosen);
+    if (bootstrap.authenticated) {
+      try {
+        await api.patch('/api/me', { language: chosen });
+      } catch { /* the choice still applies on this device */ }
+    } else {
+      try {
+        localStorage.setItem('tsutae.language', chosen);
+      } catch { /* ignore */ }
+    }
+  };
+}
+
+// --------------------------------------------------------------------------
 // bootstrap
 // --------------------------------------------------------------------------
 async function boot() {
@@ -762,11 +823,12 @@ async function boot() {
 
   state.timezone = bootstrap.preferences?.timezone ?? 'UTC';
   applyTheme(bootstrap.preferences?.theme ?? 'system');
+  initLanguage(bootstrap);
 
   // 1. site not initialized yet -> wizard (backend decides, not the browser)
   if (!bootstrap.initialized) {
     show('setup');
-    const { initSetup } = await import('./setup.js?v=20261216j');
+    const { initSetup } = await import('./setup.js?v=20261216k');
     const wizard = initSetup({ onDone: () => boot() });
     try {
       await wizard.refresh();

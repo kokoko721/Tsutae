@@ -1059,6 +1059,64 @@ html[data-theme="dark"] .role-badge.admin .role-seal { color: #f0c420; }
 .info-value { color: var(--fg-muted); font-variant-numeric: tabular-nums; text-align: right; }
 .info-value.banned { color: var(--danger); }
 
+
+/* Language banner, after apple.com's region banner: gray ground, a white
+   select and a dark continue button; in dark mode the button turns white. */
+#language-banner {
+  background: var(--bg-soft);
+  color: var(--fg);
+  padding: 20px 0 24px;
+  position: relative;
+  z-index: 60;
+}
+.language-banner-inner {
+  max-width: 1024px;
+  margin: 0 auto;
+  padding: 0 22px;
+  display: flex;
+  align-items: flex-start;
+  gap: 16px;
+}
+#language-banner-message { flex: 1; margin: 0; font-size: 17px; line-height: 1.45; }
+#btn-dismiss-language { flex: none; color: var(--fg); padding: 2px; }
+.language-banner-controls { margin-top: 22px; align-items: stretch; }
+.language-select-wrap {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  background: var(--bg-elev);
+  border-radius: 12px;
+  padding: 0 16px;
+  min-height: 54px;
+}
+html[data-resolved-theme="dark"] .language-select-wrap { background: #2c2c2e; }
+.language-select-wrap select {
+  flex: 1;
+  appearance: none;
+  border: 0;
+  background: transparent;
+  color: var(--fg);
+  font-size: 17px;
+  font-family: inherit;
+  outline: none;
+  cursor: pointer;
+}
+.language-check, .language-chevron { flex: none; color: var(--fg); }
+#btn-language-continue {
+  flex: none;
+  border: 0;
+  border-radius: 12px;
+  padding: 0 26px;
+  min-height: 54px;
+  background: #1d1d1f;
+  color: #ffffff;
+  font-size: 17px;
+  font-family: inherit;
+  cursor: pointer;
+}
+html[data-resolved-theme="dark"] #btn-language-continue { background: #f5f5f7; color: #1d1d1f; }
+
 /* Search the way iOS does it: a soft rounded field, magnifier inside. */
 .search-field {
   display: flex; align-items: center; gap: 7px;

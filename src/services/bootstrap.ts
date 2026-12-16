@@ -46,6 +46,9 @@ export interface Bootstrap {
     site_theme: string;
     own_timezone: string | null;
     own_theme: string | null;
+    language: string;
+    site_language: string;
+    own_language: string | null;
     site_name: string;
   };
   counts: { articles: number };
@@ -75,6 +78,9 @@ export async function getBootstrap(env: Env, request: Request): Promise<Bootstra
     site_theme: basePreferences.theme,
     own_timezone: session?.user.pref_timezone ?? null,
     own_theme: session?.user.pref_theme ?? null,
+    language: session?.user.pref_language ?? basePreferences.language,
+    site_language: basePreferences.language,
+    own_language: session?.user.pref_language ?? null,
     site_name:
       session || publicAccess
         ? ((await q.configGet(env, CONFIG_KEYS.siteName)) ?? DEFAULT_SITE_NAME)

@@ -26,7 +26,7 @@ import {
 import { getBootstrap } from '../services/bootstrap';
 import { requireAdmin, requireAuth } from '../middleware/auth';
 import { CONFIG_KEYS, getAllowRegistration, getStatus } from '../services/config';
-import { readJsonBody, validateNickname, validateTheme, validateTimezone } from '../utils/validation';
+import { readJsonBody, validateLanguage, validateNickname, validateTheme, validateTimezone } from '../utils/validation';
 import * as q from '../database/queries';
 import { deleteSetupCookie, destroyAllSetupSessions } from '../middleware/setup-guard';
 import { LIMITS, clientKey, enforce } from '../middleware/rate-limit';
@@ -206,6 +206,7 @@ export async function getMe(ctx: RouteCtx): Promise<Response> {
       avatar_url: found.user.avatar_url,
       pref_theme: found.user.pref_theme,
       pref_timezone: found.user.pref_timezone,
+      pref_language: found.user.pref_language,
       bound_at: found.user.created_at,
     },
     session: { expires_at: found.session.expires_at },
@@ -228,11 +229,18 @@ export async function patchMe(ctx: RouteCtx): Promise<Response> {
       : body.timezone === null
         ? null
         : validateTimezone(body.timezone);
+  const language =
+    body.language === undefined
+      ? user.pref_language
+      : body.language === null
+        ? null
+        : validateLanguage(body.language);
   if (body.nickname !== undefined) await q.updateNickname(env, user.id, nickname as string);
-  if (body.theme !== undefined || body.timezone !== undefined) {
+  if (body.theme !== undefined || body.timezone !== undefined || body.language !== undefined) {
     await q.updateUserPreferences(env, user.id, {
       ...(body.theme !== undefined ? { theme } : {}),
       ...(body.timezone !== undefined ? { timezone } : {}),
+      ...(body.language !== undefined ? { language } : {}),
     });
   }
   return json({
@@ -251,6 +259,7 @@ export async function patchMe(ctx: RouteCtx): Promise<Response> {
       avatar_url: user.avatar_url,
       pref_theme: theme,
       pref_timezone: timezone,
+      pref_language: language,
     },
   });
 }

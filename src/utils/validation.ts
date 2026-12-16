@@ -312,6 +312,16 @@ export function validateTheme(value: unknown): ThemeAlias {
 
 export type ThemeAlias = 'light' | 'dark' | 'system';
 
+export const LANGUAGES = ['zh-Hans', 'zh-Hant', 'ja', 'ko', 'en', 'es'] as const;
+export type Language = (typeof LANGUAGES)[number];
+
+export function validateLanguage(value: unknown): Language {
+  if (typeof value !== 'string' || !(LANGUAGES as readonly string[]).includes(value)) {
+    throw errors.unprocessable(`language must be one of: ${LANGUAGES.join(', ')}`);
+  }
+  return value as Language;
+}
+
 export function validateArticleId(value: string | undefined): string {
   if (!value || !ARTICLE_ID_PATTERN.test(value)) {
     throw errors.badRequest('Malformed article id');

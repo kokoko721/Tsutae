@@ -35,6 +35,7 @@ CREATE TABLE IF NOT EXISTS authorized_user (
   avatar_url TEXT,
   pref_theme    TEXT CHECK (pref_theme IS NULL OR pref_theme IN ('system', 'light', 'dark')),
   pref_timezone TEXT,
+  pref_language TEXT CHECK (pref_language IS NULL OR pref_language IN ('zh-Hans', 'zh-Hant', 'ja', 'ko', 'en', 'es')),
   banned_until  INTEGER,             -- epoch deadline, NULL = not banned
   ban_permanent INTEGER NOT NULL DEFAULT 0,
   created_at INTEGER NOT NULL

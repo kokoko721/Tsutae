@@ -21,6 +21,7 @@ export const DEFAULT_SITE_NAME = 'Tsutae';
 export const CONFIG_KEYS = {
   timezone: 'timezone',
   theme: 'theme',
+  language: 'language',
   siteName: 'site_name',
   publicAccess: 'public_access',
   allowRegistration: 'allow_registration',
@@ -118,10 +119,15 @@ export async function getInteractionsEnabled(env: Env): Promise<boolean> {
   return (await q.configGet(env, CONFIG_KEYS.interactionsEnabled)) === '1';
 }
 
-export async function getPreferences(env: Env): Promise<{ timezone: string; theme: string }> {
+export const DEFAULT_LANGUAGE = 'zh-Hans';
+
+export async function getPreferences(
+  env: Env
+): Promise<{ timezone: string; theme: string; language: string }> {
   const timezone = (await q.configGet(env, CONFIG_KEYS.timezone)) ?? DEFAULT_TIMEZONE;
   const theme = (await q.configGet(env, CONFIG_KEYS.theme)) ?? DEFAULT_THEME;
-  return { timezone, theme };
+  const language = (await q.configGet(env, CONFIG_KEYS.language)) ?? DEFAULT_LANGUAGE;
+  return { timezone, theme, language };
 }
 
 // ---------------------------------------------------------------------------

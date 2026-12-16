@@ -8,14 +8,28 @@
 <meta name="theme-color" media="(prefers-color-scheme: light)" content="#ffffff">
 <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#000000">
 <title>Tsutae</title>
-<link rel="icon" href="/favicon.ico?v=20261216j" sizes="any">
-<link rel="icon" href="/assets/favicon.png?v=20261216j" type="image/png" sizes="512x512">
-<link rel="apple-touch-icon" href="/assets/favicon.png?v=20261216j">
-<link rel="stylesheet" href="/vendor/hljs-github.css?v=20261216j" id="hljs-light">
-<link rel="stylesheet" href="/vendor/hljs-github-dark.css?v=20261216j" id="hljs-dark" disabled>
-<link rel="stylesheet" href="/css/style.css?v=20261216j">
+<link rel="icon" href="/favicon.ico?v=20261216k" sizes="any">
+<link rel="icon" href="/assets/favicon.png?v=20261216k" type="image/png" sizes="512x512">
+<link rel="apple-touch-icon" href="/assets/favicon.png?v=20261216k">
+<link rel="stylesheet" href="/vendor/hljs-github.css?v=20261216k" id="hljs-light">
+<link rel="stylesheet" href="/vendor/hljs-github-dark.css?v=20261216k" id="hljs-dark" disabled>
+<link rel="stylesheet" href="/css/style.css?v=20261216k">
 </head>
 <body>
+<div id="language-banner" hidden data-i18n-skip>
+  <div class="language-banner-inner">
+    <p id="language-banner-message"></p>
+    <button class="icon-btn" id="btn-dismiss-language" aria-label="关闭"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><path d="M2 2l12 12M14 2L2 14"/></svg></button>
+  </div>
+  <div class="language-banner-inner language-banner-controls">
+    <div class="language-select-wrap">
+      <svg class="language-check" width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 9.5 7 13.5 15 4.5"/></svg>
+      <select id="language-banner-select" aria-label="语言"></select>
+      <svg class="language-chevron" width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 5l4 4 4-4"/></svg>
+    </div>
+    <button id="btn-language-continue" type="button"></button>
+  </div>
+</div>
 <noscript><p class="noscript">该站点需要启用 JavaScript 才能阅读</p></noscript>
 
 <!-- boot / errors. The Worker drops the signed-in GitHub avatar in at the
@@ -238,6 +252,10 @@
           <label for="set-own-tz">时区</label>
           <select id="set-own-tz"></select>
         </div>
+        <div class="setting-row">
+          <label for="set-own-language">语言</label>
+          <select id="set-own-language"></select>
+        </div>
         <button class="nav-row" id="row-comment-history" type="button"><span>评论足迹</span><svg class="row-chevron" width="8" height="14" viewBox="0 0 8 14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M1.5 1.5 6.5 7l-5 5.5"/></svg></button>
       </section>
 
@@ -257,6 +275,10 @@
             <option value="light">浅色模式</option>
             <option value="dark">深色模式</option>
           </select>
+        </div>
+        <div class="setting-row">
+          <label for="set-language">站点语言</label>
+          <select id="set-language"></select>
         </div>
         <div class="setting-row">
           <label for="set-public-access">访问无需登录</label>
@@ -497,10 +519,10 @@
 </div>
 
 <!-- vendored browser libraries (all served from this origin, no CDN) -->
-<script src="/vendor/marked.min.js?v=20261216j"></script>
-<script src="/vendor/purify.min.js?v=20261216j"></script>
-<script src="/vendor/highlight.min.js?v=20261216j"></script>
-<script src="/vendor/qrcode-generator.js?v=20261216j"></script>
-<script type="module" src="/js/app.js?v=20261216j"></script>
+<script src="/vendor/marked.min.js?v=20261216k"></script>
+<script src="/vendor/purify.min.js?v=20261216k"></script>
+<script src="/vendor/highlight.min.js?v=20261216k"></script>
+<script src="/vendor/qrcode-generator.js?v=20261216k"></script>
+<script type="module" src="/js/app.js?v=20261216k"></script>
 </body>
 </html>

@@ -6,9 +6,10 @@
  * account sees its own account row and sign-out.
  */
 
-import { api } from './api.js?v=20261216j';
-import { renderQr, copyText } from './qr.js?v=20261216j';
-import { applySiteTitle, applyTheme, fillTimezoneSelect, notify } from './ui.js?v=20261216j';
+import { api } from './api.js?v=20261216k';
+import { renderQr, copyText } from './qr.js?v=20261216k';
+import { applySiteTitle, applyTheme, fillTimezoneSelect, notify } from './ui.js?v=20261216k';
+import { LANGUAGES, applyLanguage } from './i18n.js?v=20261216k';
 
 const $ = (id) => document.getElementById(id);
 let stagedSecret = null;
@@ -28,6 +29,7 @@ let defaultReaders = { mode: 'site', user_ids: [], level_ids: [] };
 let levelColor = 'blue';
 let siteTheme = 'system';
 let siteTimezone = 'Etc/GMT-8';
+let siteLanguage = 'zh-Hans';
 let commentOffset = 0;
 
 function escapeHtml(text) {
@@ -552,11 +554,36 @@ function paintUserDetail() {
   $('btn-delete-user').hidden = false;
 }
 
+function fillLanguageSelects() {
+  const own = $('set-own-language');
+  if (own && own.options.length === 0) {
+    const follow = document.createElement('option');
+    follow.value = '';
+    follow.textContent = '跟随站点';
+    own.append(follow, ...LANGUAGES.map((item) => {
+      const option = document.createElement('option');
+      option.value = item.code;
+      option.textContent = item.name;
+      return option;
+    }));
+  }
+  const site = $('set-language');
+  if (site && site.options.length === 0) {
+    site.append(...LANGUAGES.map((item) => {
+      const option = document.createElement('option');
+      option.value = item.code;
+      option.textContent = item.name;
+      return option;
+    }));
+  }
+}
+
 export function openSettings(onSaved) {
   const modal = $('modal-settings');
   if (!modal) return;
   savedCallback = onSaved;
   fillTimezoneSelect($('set-tz'), $('set-tz')?.value || 'Etc/GMT-8');
+  fillLanguageSelects();
   modal.hidden = false;
   document.body.classList.add('modal-open');
   showLevel('home');
@@ -596,6 +623,10 @@ async function refresh(onSaved) {
     $('set-theme').value = res.settings.theme;
     $('set-own-theme').value = res.account.pref_theme ?? '';
     fillTimezoneSelect($('set-own-tz'), res.account.pref_timezone, true);
+    siteLanguage = res.settings.language ?? 'zh-Hans';
+    fillLanguageSelects();
+    $('set-language').value = siteLanguage;
+    $('set-own-language').value = res.account.pref_language ?? '';
     paintSwitch('set-public-access', res.settings.public_access);
     paintSwitch('set-allow-registration', res.settings.allow_registration);
     paintSwitch('set-interactions', res.settings.interactions_enabled);
@@ -693,6 +724,22 @@ export function bindSettingsEvents({ onSaved, onSignedOut }) {
     patchOwnPreferences({ theme: event.target.value || null }));
   $('set-own-tz')?.addEventListener('change', (event) =>
     patchOwnPreferences({ timezone: event.target.value || null }));
+  $('set-own-language')?.addEventListener('change', async (event) => {
+    const chosen = event.target.value || null;
+    applyLanguage(chosen ?? siteLanguage);
+    try {
+      const res = await api.patch('/api/me', { language: chosen });
+      account = { ...account, ...res.user };
+    } catch (error) {
+      notify(error.message, 'error');
+      refresh(onSaved);
+    }
+  });
+  $('set-language')?.addEventListener('change', (event) => {
+    siteLanguage = event.target.value;
+    if (!account?.pref_language) applyLanguage(siteLanguage);
+    patchPreferences({ language: siteLanguage });
+  });
 
   // 评论足迹： own comments, click through to the article.
   async function loadCommentHistory(reset) {
