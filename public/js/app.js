@@ -6,12 +6,12 @@
  * that navigation. No categories, no tags, no multi-level sections.
  */
 
-import { api } from './api.js?v=20261217e';
-import { renderMarkdown } from './markdown.js?v=20261217e';
-import { createNavigation } from './navigation.js?v=20261217e';
-import { applySiteTitle, applyTheme, fatal, notify, show, timezoneLabel } from './ui.js?v=20261217e';
-import { bindSettingsEvents, closeSettings, openSettings } from './settings.js?v=20261217e';
-import { BANNER_TEXT, LANGUAGES, applyLanguage, browserLanguage } from './i18n.js?v=20261217e';
+import { api } from './api.js?v=20261217f';
+import { renderMarkdown } from './markdown.js?v=20261217f';
+import { createNavigation } from './navigation.js?v=20261217f';
+import { applySiteTitle, applyTheme, fatal, notify, show, timezoneLabel } from './ui.js?v=20261217f';
+import { bindSettingsEvents, closeSettings, openSettings } from './settings.js?v=20261217f';
+import { BANNER_TEXT, LANGUAGES, applyLanguage, browserLanguage } from './i18n.js?v=20261217f';
 
 const $ = (id) => document.getElementById(id);
 
@@ -228,7 +228,7 @@ function findComment(id) {
 }
 
 const HEART_SMALL =
-  '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path class="heart-shape" d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"/></svg>';
+  '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path class="heart-shape" d="M12 19.4 C8.2 16.4 3.5 13.0 3.5 9.4 C3.5 6.5 5.4 4.7 7.8 4.7 C9.6 4.7 11.2 5.8 12 7.4 C12.8 5.8 14.4 4.7 16.2 4.7 C18.6 4.7 20.5 6.5 20.5 9.4 C20.5 13.0 15.8 16.4 12 19.4 Z"/></svg>';
 
 function commentNode(comment, isReply) {
   const item = document.createElement('div');
@@ -980,7 +980,7 @@ async function boot() {
   // 1. site not initialized yet -> wizard (backend decides, not the browser)
   if (!bootstrap.initialized) {
     show('setup');
-    const { initSetup } = await import('./setup.js?v=20261217e');
+    const { initSetup } = await import('./setup.js?v=20261217f');
     const wizard = initSetup({ onDone: () => boot() });
     try {
       await wizard.refresh();
