@@ -1112,6 +1112,7 @@ html[data-resolved-theme="dark"] .language-select-wrap { background: #2c2c2e; }
 .language-check, .language-chevron { pointer-events: none; position: relative; z-index: 1; }
 .language-check, .language-chevron { flex: none; color: var(--fg); }
 .language-select-wrap select:focus { box-shadow: none; outline: none; }
+.language-select-wrap:focus-within { box-shadow: 0 0 0 2px var(--accent); }
 #btn-language-continue {
   flex: none;
   border: 0;
