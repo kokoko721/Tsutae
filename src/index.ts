@@ -18,7 +18,8 @@ import { requireAuthOrPublicAccess, viewerOf } from './middleware/auth';
 import { adminRoutes } from './routes/admin';
 import { interactionRoutes } from './routes/interactions';
 import { validateArticleId } from './utils/validation';
-import { getStatus } from './services/config';
+import { CONFIG_KEYS, getPublicAccess, getStatus } from './services/config';
+import * as q from './database/queries';
 import { optionalSession } from './services/session';
 
 type Handler = (ctx: RouteContext) => Promise<Response>;
@@ -82,11 +83,12 @@ const SECURITY_HEADERS: Record<string, string> = {
   ].join('; '),
 };
 
-function withSecurityHeaders(response: Response): Response {
+function withSecurityHeaders(response: Response, indexable = false): Response {
   const headers = new Headers(response.headers);
   for (const [key, value] of Object.entries(SECURITY_HEADERS)) {
     if (!headers.has(key)) headers.set(key, value);
   }
+  if (indexable) headers.delete('X-Robots-Tag');
   // HSTS only makes sense on the real HTTPS deployment.
   headers.set('Strict-Transport-Security', 'max-age=31536000; includeSubDomains');
   return new Response(response.body, { status: response.status, statusText: response.statusText, headers });
@@ -109,7 +111,28 @@ function bootAvatarTag(avatarUrl: string | null | undefined): string {
  * and the result is never cached, so signing out cannot leave a stale face
  * behind. Any failure here falls back to the document as built.
  */
-async function serveDocument(env: Env, request: Request, url: URL): Promise<Response> {
+interface DocumentMeta {
+  title: string;
+  description: string;
+  canonical: string;
+  siteName: string;
+  indexable: boolean;
+}
+
+function escapeHtml(value: string): string {
+  return value
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;');
+}
+
+async function serveDocument(
+  env: Env,
+  request: Request,
+  url: URL,
+  meta?: DocumentMeta
+): Promise<Response> {
   const asset = await env.ASSETS.fetch(
     new Request(new URL('/index.html', url).toString(), { method: 'GET', headers: request.headers })
   );
@@ -123,7 +146,27 @@ async function serveDocument(env: Env, request: Request, url: URL): Promise<Resp
     tag = '';
   }
 
-  const html = (await asset.text()).replace(BOOT_AVATAR_MARKER, tag);
+  let html = (await asset.text()).replace(BOOT_AVATAR_MARKER, tag);
+  if (meta) {
+    const robots = meta.indexable ? 'index, follow' : 'noindex, nofollow';
+    const tags = [
+      `<meta name="robots" content="${robots}">`,
+      `<meta name="description" content="${escapeHtml(meta.description)}">`,
+      `<link rel="canonical" href="${escapeHtml(meta.canonical)}">`,
+      `<meta property="og:type" content="article">`,
+      `<meta property="og:site_name" content="${escapeHtml(meta.siteName)}">`,
+      `<meta property="og:title" content="${escapeHtml(meta.title)}">`,
+      `<meta property="og:description" content="${escapeHtml(meta.description)}">`,
+      `<meta property="og:url" content="${escapeHtml(meta.canonical)}">`,
+      `<meta property="og:image" content="${escapeHtml(new URL('/assets/logo-banner.png', url).toString())}">`,
+      `<meta name="twitter:card" content="summary_large_image">`,
+      `<meta name="twitter:title" content="${escapeHtml(meta.title)}">`,
+      `<meta name="twitter:description" content="${escapeHtml(meta.description)}">`,
+    ].join('\n');
+    html = html
+      .replace('<meta name="robots" content="noindex, nofollow">', tags)
+      .replace('<title>Tsutae</title>', `<title>${escapeHtml(meta.title)}</title>`);
+  }
   const headers = new Headers(asset.headers);
   headers.set('Content-Type', 'text/html; charset=utf-8');
   headers.set('Cache-Control', 'no-store');
@@ -131,6 +174,82 @@ async function serveDocument(env: Env, request: Request, url: URL): Promise<Resp
   headers.delete('Content-Length');
   headers.delete('Last-Modified');
   return new Response(html, { status: 200, headers });
+}
+
+// --------------------------------------------------------------------------
+// discovery layer: real article URLs, share cards, sitemap, robots.
+// Only articles a signed-out visitor can read are discoverable; while
+// public access is off everything stays noindex and the sitemap is empty.
+// --------------------------------------------------------------------------
+
+async function discoveryState(env: Env): Promise<{
+  publicAccess: boolean;
+  siteName: string;
+  articles: Array<{ id: string; title: string; created_at: number }>;
+}> {
+  const publicAccess = (await getStatus(env)) === 'INITIALIZED' && (await getPublicAccess(env));
+  const siteName = publicAccess
+    ? ((await q.configGet(env, CONFIG_KEYS.siteName)) ?? 'Tsutae')
+    : 'Tsutae';
+  const articles = publicAccess ? await q.listPublicArticles(env) : [];
+  return { publicAccess, siteName, articles };
+}
+
+function robotsTxt(url: URL, publicAccess: boolean): Response {
+  const body = publicAccess
+    ? [
+        'User-agent: *',
+        'Allow: /',
+        'Disallow: /api/',
+        'Disallow: /auth/',
+        '',
+        `Sitemap: ${new URL('/sitemap.xml', url).toString()}`,
+        '',
+      ].join('\n')
+    : 'User-agent: *\nDisallow: /\n';
+  return new Response(body, {
+    headers: { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'public, max-age=3600' },
+  });
+}
+
+function sitemapXml(
+  url: URL,
+  articles: Array<{ id: string; created_at: number }>
+): Response {
+  const entries = articles
+    .map((article) => {
+      const loc = escapeHtml(new URL(`/a/${article.id}`, url).toString());
+      const lastmod = new Date(article.created_at * 1000).toISOString().slice(0, 10);
+      return `  <url><loc>${loc}</loc><lastmod>${lastmod}</lastmod></url>`;
+    })
+    .join('\n');
+  const body =
+    '<?xml version="1.0" encoding="UTF-8"?>\n' +
+    '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n' +
+    (entries ? `${entries}\n` : '') +
+    '</urlset>\n';
+  return new Response(body, {
+    headers: { 'Content-Type': 'application/xml; charset=utf-8', 'Cache-Control': 'public, max-age=3600' },
+  });
+}
+
+/** Plain-text summary from the Markdown body for share cards. */
+async function articleSummary(env: Env, objectKey: string): Promise<string> {
+  try {
+    const object = await env.ARTICLES_BUCKET.get(objectKey);
+    if (!object) return '';
+    const text = await object.text();
+    return text
+      .replace(/^#.*$/gm, '')
+      .replace(/!\[[^\]]*\]\([^)]*\)/g, '')
+      .replace(/\[([^\]]+)\]\([^)]*\)/g, '$1')
+      .replace(/[#>*`_~-]/g, ' ')
+      .replace(/\s+/g, ' ')
+      .trim()
+      .slice(0, 160);
+  } catch {
+    return '';
+  }
 }
 
 function match(pathname: string, method: string): { handler: Handler; params: Record<string, string> } | null {
@@ -178,10 +297,54 @@ export default {
       url.pathname.startsWith('/auth/');
 
     if (!isApi) {
+      if (url.pathname === '/robots.txt' || url.pathname === '/sitemap.xml') {
+        const state = await discoveryState(env);
+        return withSecurityHeaders(
+          url.pathname === '/robots.txt'
+            ? robotsTxt(url, state.publicAccess)
+            : sitemapXml(url, state.articles),
+          state.publicAccess
+        );
+      }
+      // Real article URL: /a/<id> serves the same document, with share-card
+      // meta injected when the article is publicly readable.
+      const articlePath = /^\/a\/([A-Za-z0-9_-]{6,40})$/.exec(url.pathname);
+      if (articlePath) {
+        const state = await discoveryState(env);
+        const listed = state.articles.find((a) => a.id === articlePath[1]);
+        let meta: DocumentMeta | undefined;
+        if (listed) {
+          const record = await q.getArticleRecord(env, listed.id);
+          meta = {
+            title: listed.title,
+            description: record ? await articleSummary(env, record.object_key) : '',
+            canonical: new URL(`/a/${listed.id}`, url).toString(),
+            siteName: state.siteName,
+            indexable: true,
+          };
+        }
+        return withSecurityHeaders(
+          await serveDocument(env, request, url, meta),
+          Boolean(meta)
+        );
+      }
       // The document itself goes through serveDocument, which puts the
       // signed-in avatar on the loading screen before first paint.
       if (url.pathname === '/' || url.pathname === '/index.html') {
-        return withSecurityHeaders(await serveDocument(env, request, url));
+        const state = await discoveryState(env);
+        const meta: DocumentMeta | undefined = state.publicAccess
+          ? {
+              title: state.siteName,
+              description: state.siteName,
+              canonical: new URL('/', url).toString(),
+              siteName: state.siteName,
+              indexable: true,
+            }
+          : undefined;
+        return withSecurityHeaders(
+          await serveDocument(env, request, url, meta),
+          state.publicAccess
+        );
       }
       // Static front end (css, js, vendor).
       const asset = await env.ASSETS.fetch(request);

@@ -547,6 +547,22 @@ function visibleCondition(viewer: Viewer): { sql: string; bindings: unknown[] } 
   };
 }
 
+/** Articles a signed-out visitor can read: default visibility while the
+ *  default-readers rule follows the site. Only these enter the discovery
+ *  layer (sitemap, share cards); anything restricted stays out. */
+export async function listPublicArticles(
+  env: Env
+): Promise<Array<{ id: string; title: string; created_at: number }>> {
+  return all(
+    env,
+    `SELECT id, title, created_at FROM articles
+      WHERE visibility = 'default'
+        AND COALESCE((SELECT value FROM system_config WHERE key = 'default_readers_mode'), 'site') = 'site'
+      ORDER BY created_at DESC
+      LIMIT 5000`
+  );
+}
+
 export async function getArticleRecord(env: Env, id: string): Promise<ArticleRecord | null> {
   return one<ArticleRecord>(
     env,

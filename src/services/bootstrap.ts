@@ -38,6 +38,7 @@ export interface Bootstrap {
     username: string;
     nickname: string | null;
     role: string;
+    admin_granted: boolean;
     level: { id: number | null; name: string | null; color: string | null } | null;
     github_id: string;
     avatar_url: string | null;

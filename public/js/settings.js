@@ -6,10 +6,10 @@
  * account sees its own account row and sign-out.
  */
 
-import { api } from './api.js?v=20261217x';
-import { renderQr, copyText } from './qr.js?v=20261217x';
-import { applySiteTitle, applyTheme, fillTimezoneSelect, notify } from './ui.js?v=20261217x';
-import { LANGUAGES, applyLanguage } from './i18n.js?v=20261217x';
+import { api } from './api.js?v=20261217y';
+import { renderQr, copyText } from './qr.js?v=20261217y';
+import { applySiteTitle, applyTheme, fillTimezoneSelect, notify } from './ui.js?v=20261217y';
+import { LANGUAGES, applyLanguage } from './i18n.js?v=20261217y';
 
 const $ = (id) => document.getElementById(id);
 let stagedSecret = null;
@@ -795,10 +795,11 @@ export function bindSettingsEvents({ onSaved, onSignedOut }) {
           comment_id: comment.id,
           parent_id: comment.parent_id,
         }));
-        if (location.hash === `#/article/${comment.article_id}`) {
+        if (location.pathname === `/a/${comment.article_id}`) {
           window.dispatchEvent(new Event('tsutae:focus-comment'));
         } else {
-          location.hash = `#/article/${comment.article_id}`;
+          history.pushState(null, '', `/a/${comment.article_id}`);
+          window.dispatchEvent(new PopStateEvent('popstate'));
         }
       });
       list.append(row);

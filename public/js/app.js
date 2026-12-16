@@ -6,12 +6,12 @@
  * that navigation. No categories, no tags, no multi-level sections.
  */
 
-import { api } from './api.js?v=20261217x';
-import { renderMarkdown } from './markdown.js?v=20261217x';
-import { createNavigation } from './navigation.js?v=20261217x';
-import { applySiteTitle, applyTheme, fatal, notify, show, timezoneLabel } from './ui.js?v=20261217x';
-import { bindSettingsEvents, closeSettings, openSettings } from './settings.js?v=20261217x';
-import { BANNER_TEXT, LANGUAGES, applyLanguage, browserLanguage } from './i18n.js?v=20261217x';
+import { api } from './api.js?v=20261217y';
+import { renderMarkdown } from './markdown.js?v=20261217y';
+import { createNavigation } from './navigation.js?v=20261217y';
+import { applySiteTitle, applyTheme, fatal, notify, show, timezoneLabel } from './ui.js?v=20261217y';
+import { bindSettingsEvents, closeSettings, openSettings } from './settings.js?v=20261217y';
+import { BANNER_TEXT, LANGUAGES, applyLanguage, browserLanguage } from './i18n.js?v=20261217y';
 
 const $ = (id) => document.getElementById(id);
 
@@ -803,7 +803,7 @@ async function step(delta) {
     } catch { /* fall through to the end notice */ }
     target = state.list[state.index + delta];
   }
-  if (target) location.hash = `#/article/${target.id}`;
+  if (target) goArticle(target.id);
   else notify(delta > 0 ? '已经是最后一篇了' : '这已经是最新的文章', 'info');
 }
 
@@ -865,18 +865,39 @@ async function loadShare(token) {
   }
 }
 
+function goArticle(id) {
+  history.pushState(null, '', `/a/${id}`);
+  route();
+}
+
+function goHome() {
+  history.pushState(null, '', '/');
+  route();
+}
+
 function route() {
   const hash = location.hash || '#/';
   if (hash.startsWith('#/setup')) return; // handled by the wizard view
-  const article = /^#\/article\/([A-Za-z0-9_-]{6,40})$/.exec(hash);
-  if (article) return loadById(article[1]);
   const share = /^#\/share\/([A-Za-z0-9_-]{16,64})$/.exec(hash);
   if (share) return loadShare(share[1]);
-  if (hash === '#/' || hash === '#') return loadLatest();
+  // Legacy hash article links move to the real URL.
+  const legacy = /^#\/article\/([A-Za-z0-9_-]{6,40})$/.exec(hash);
+  if (legacy) {
+    history.replaceState(null, '', `/a/${legacy[1]}`);
+    return loadById(legacy[1]);
+  }
+  const article = /^\/a\/([A-Za-z0-9_-]{6,40})$/.exec(location.pathname);
+  if (article) return loadById(article[1]);
+  if (location.pathname === '/' || location.pathname === '/index.html') {
+    if (hash === '#/' || hash === '#' || hash === '') return loadLatest();
+  }
   show('notfound');
 }
 
 window.addEventListener('hashchange', () => {
+  if (!$('view-app')?.hidden) route();
+});
+window.addEventListener('popstate', () => {
   if (!$('view-app')?.hidden) route();
 });
 
@@ -914,8 +935,8 @@ function wireApp() {
   $('btn-older')?.addEventListener('click', () => step(1));
   $('btn-newer')?.addEventListener('click', () => step(-1));
   $('btn-latest')?.addEventListener('click', () => {
-    if (location.hash === '#/' || location.hash === '') loadLatest();
-    else location.hash = '#/'; // hashchange loads it, exactly once
+    if (location.pathname === '/' && (location.hash === '#/' || location.hash === '')) loadLatest();
+    else goHome();
   });
   $('btn-settings')?.addEventListener('click', () => openSettings(onSettingsSaved));
   wireInteractions();
@@ -924,7 +945,7 @@ function wireApp() {
     onSaved: onSettingsSaved,
     onSignedOut: () => {
       closeSettings();
-      location.hash = '#/';
+      history.replaceState(null, '', '/');
       location.reload();
     },
   });
@@ -993,7 +1014,7 @@ async function startReader() {
   }
 
   navigation = createNavigation($('archive-tree'), (item) => {
-    location.hash = `#/article/${item.id}`;
+    goArticle(item.id);
     if (window.matchMedia('(max-width: 900px)').matches) setArchiveOpen(false);
   });
   try {
@@ -1086,7 +1107,7 @@ async function boot() {
   // 1. site not initialized yet -> wizard (backend decides, not the browser)
   if (!bootstrap.initialized) {
     show('setup');
-    const { initSetup } = await import('./setup.js?v=20261217x');
+    const { initSetup } = await import('./setup.js?v=20261217y');
     const wizard = initSetup({ onDone: () => boot() });
     try {
       await wizard.refresh();
@@ -1145,7 +1166,11 @@ async function boot() {
     await route();
     return;
   }
-  if (location.pathname !== '/' && location.pathname !== '/index.html') {
+  if (
+    location.pathname !== '/' &&
+    location.pathname !== '/index.html' &&
+    !/^\/a\/[A-Za-z0-9_-]{6,40}$/.test(location.pathname)
+  ) {
     show('notfound');
     return;
   }
