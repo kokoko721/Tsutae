@@ -1392,7 +1392,7 @@ html[data-resolved-theme="dark"] .toast, html[data-theme="dark"] .toast { backgr
 .notfound-text {
   font-size: 40px; line-height: 1.2; font-weight: 600;
   letter-spacing: -.01em; margin: 0; color: var(--fg);
-}
+ margin-bottom: 20px; }
 .share-card { max-width: 480px; }
 .share-hint { margin: 0 4px 12px; }
 #share-result { display: grid; gap: 12px; margin-top: 16px; }
