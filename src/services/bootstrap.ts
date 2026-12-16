@@ -116,7 +116,7 @@ export async function getBootstrap(env: Env, request: Request): Promise<Bootstra
           role: session.user.role,
           level:
             session.user.role === 'admin'
-              ? { id: null, name: '管理员', color: 'gold' }
+              ? { id: null, name: session.user.admin_granted ? '授权管理' : '管理员', color: 'gold' }
               : session.user.level_id
                 ? {
                     id: session.user.level_id,

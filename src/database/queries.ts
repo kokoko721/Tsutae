@@ -165,7 +165,7 @@ export async function clearAuthorizedUsers(env: Env): Promise<void> {
 
 /** Keeps identity on the numeric id while refreshing display fields on login. */
 const USER_COLUMNS =
-  'u.id, u.github_id, u.username, u.nickname, u.role, u.level_id, ' +
+  'u.id, u.github_id, u.username, u.nickname, u.role, u.admin_granted, u.level_id, ' +
   'l.name AS level_name, l.color AS level_color, ' +
   'u.avatar_url, u.pref_theme, u.pref_timezone, u.pref_language, u.banned_until, u.ban_permanent, u.created_at';
 const USER_FROM = 'authorized_user u LEFT JOIN user_levels l ON l.id = u.level_id';
@@ -283,11 +283,11 @@ export async function setUserLevel(
   level: 'admin' | number | null
 ): Promise<void> {
   if (level === 'admin') {
-    await run(env, "UPDATE authorized_user SET role = 'admin', level_id = NULL WHERE id = ?", userId);
+    await run(env, "UPDATE authorized_user SET role = 'admin', admin_granted = 1, level_id = NULL WHERE id = ?", userId);
   } else if (level === null) {
-    await run(env, "UPDATE authorized_user SET role = 'user', level_id = NULL WHERE id = ?", userId);
+    await run(env, "UPDATE authorized_user SET role = 'user', admin_granted = 0, level_id = NULL WHERE id = ?", userId);
   } else {
-    await run(env, "UPDATE authorized_user SET role = 'user', level_id = ? WHERE id = ?", level, userId);
+    await run(env, "UPDATE authorized_user SET role = 'user', admin_granted = 0, level_id = ? WHERE id = ?", level, userId);
   }
 }
 
@@ -876,6 +876,7 @@ export interface CommentRow {
   username: string;
   nickname: string | null;
   role: string;
+  admin_granted: number;
   level_name: string | null;
   level_color: string | null;
   avatar_url: string | null;
@@ -886,7 +887,7 @@ export interface CommentRow {
 const COMMENT_SELECT = `SELECT c.id, c.article_id, c.user_id, c.parent_id,
        c.reply_to_user_id, ru.username AS reply_to_username,
        ru.nickname AS reply_to_nickname, c.content, c.created_at,
-       u.username, u.nickname, u.role, lv.name AS level_name,
+       u.username, u.nickname, u.role, u.admin_granted, lv.name AS level_name,
        lv.color AS level_color, u.avatar_url,
        (SELECT COUNT(*) FROM article_comment_likes cl WHERE cl.comment_id = c.id) AS like_count,
        EXISTS (SELECT 1 FROM article_comment_likes cl2

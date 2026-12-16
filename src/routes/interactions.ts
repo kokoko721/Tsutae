@@ -64,7 +64,7 @@ function publicComment(
       role: row.role,
       level:
         row.role === 'admin'
-          ? { name: '管理员', color: 'gold' }
+          ? { name: row.admin_granted ? '授权管理' : '管理员', color: 'gold' }
           : row.level_name
             ? { name: row.level_name, color: row.level_color }
             : null,

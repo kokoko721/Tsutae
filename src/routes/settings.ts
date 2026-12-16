@@ -78,7 +78,7 @@ export async function getSettings(ctx: SettingsCtx): Promise<Response> {
       role: user.role,
       level:
       user.role === 'admin'
-        ? { id: null, name: '管理员', color: 'gold' }
+        ? { id: null, name: user.admin_granted ? '授权管理' : '管理员', color: 'gold' }
         : user.level_id
         ? { id: user.level_id, name: user.level_name, color: user.level_color }
         : null,

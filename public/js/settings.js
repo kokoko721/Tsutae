@@ -6,10 +6,10 @@
  * account sees its own account row and sign-out.
  */
 
-import { api } from './api.js?v=20261217i';
-import { renderQr, copyText } from './qr.js?v=20261217i';
-import { applySiteTitle, applyTheme, fillTimezoneSelect, notify } from './ui.js?v=20261217i';
-import { LANGUAGES, applyLanguage } from './i18n.js?v=20261217i';
+import { api } from './api.js?v=20261217j';
+import { renderQr, copyText } from './qr.js?v=20261217j';
+import { applySiteTitle, applyTheme, fillTimezoneSelect, notify } from './ui.js?v=20261217j';
+import { LANGUAGES, applyLanguage } from './i18n.js?v=20261217j';
 
 const $ = (id) => document.getElementById(id);
 let stagedSecret = null;
@@ -444,7 +444,7 @@ function paintLevelOptions() {
       color: l.color,
       selected: user.level?.id === l.id,
     })),
-    { value: 'admin', name: '管理员', color: 'gold', selected: user.role === 'admin' },
+    { value: 'admin', name: user.role === 'admin' && !user.admin_granted ? '管理员' : '授权管理', color: 'gold', selected: user.role === 'admin' },
   ];
   for (const option of options) {
     const row = el('button', `check-row${option.selected ? ' selected' : ''}`);
@@ -455,7 +455,7 @@ function paintLevelOptions() {
     const mark = el('span', 'check-mark');
     mark.innerHTML = '<svg class="row-check" width="17" height="13" viewBox="0 0 17 13" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M1.5 7 6 11.5 15.5 1.5"/></svg>';
     row.append(label, mark);
-    row.disabled = Boolean(isSelf);
+    row.disabled = Boolean(isSelf) || (user.role === 'admin' && !user.admin_granted);
     row.addEventListener('click', async () => {
       if (option.selected) return;
       try {
@@ -471,7 +471,7 @@ function paintLevelOptions() {
   }
   $('level-options-hint').textContent = isSelf
     ? '不能修改自己的层级'
-    : '注册的用户默认是普通用户。自定义层级在「用户管理 → 用户层级」里新增；设为管理员会同时给予管理员权限';
+    : '注册的用户默认是普通用户。自定义层级在「用户管理 → 用户层级」里新增；设为授权管理会同时给予管理员权限，之后可以撤销；管理员本人不可被撤销';
 }
 
 function paintLevels() {

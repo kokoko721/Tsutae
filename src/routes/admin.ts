@@ -41,9 +41,10 @@ function publicUser(user: AuthorizedUser) {
     username: user.username,
     nickname: user.nickname,
     role: user.role,
+    admin_granted: user.admin_granted === 1,
     level:
       user.role === 'admin'
-        ? { id: null, name: '管理员', color: 'gold' }
+        ? { id: null, name: user.admin_granted ? '授权管理' : '管理员', color: 'gold' }
         : user.level_id
           ? { id: user.level_id, name: user.level_name, color: user.level_color }
           : null,
@@ -236,7 +237,7 @@ async function loadManageableUser(
   }
   const target = await q.getAuthorizedUserById(env, id);
   if (!target) throw errors.notFound('User not found');
-  if (target.role === 'admin' && !opts.allowAdmin) {
+  if (target.role === 'admin' && !target.admin_granted && !opts.allowAdmin) {
     throw errors.forbidden('An administrator account cannot be banned or deleted here.');
   }
   return target;
@@ -335,10 +336,9 @@ export async function patchAdminUserLevel(ctx: AdminRouteCtx): Promise<Response>
   }
   const target = await q.getAuthorizedUserById(env, id);
   if (!target) throw errors.notFound('User not found');
-  if (target.role === 'admin') {
-    // Demoting another administrator would bypass the ban/delete
-    // protection and let one admin lock out the rest. Promotion is
-    // allowed; demotion is a deliberate database operation.
+  if (target.role === 'admin' && !target.admin_granted) {
+    // The setup-bound owner cannot be demoted. Authorized managers
+    // (promoted by an administrator) can be demoted again.
     throw errors.forbidden('不能修改管理员的层级');
   }
   const body = await readJsonBody(request, 4096);

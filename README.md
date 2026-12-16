@@ -41,7 +41,7 @@ Tsutae 是一个运行在 Cloudflare Workers 上的个人博客。文章是 Mark
   - **访问无需登录**：任何人都能阅读（默认关闭）。游客在侧栏底部有「GitHub 登录」按钮。
   - **允许注册**：其他人可以用 GitHub 账号登录并自动注册（默认关闭）。
   - **文章互动**：每篇文章底部出现评论与点赞（默认关闭）。
-- 账号有昵称和用户层级：注册完成都是普通用户（没有花标）；管理员在「用户管理 → 用户层级」里可以新增自定义层级（自己起名字，图标颜色绿/蓝/红/粉可选），再到每个用户的详情里给用户设置层级。管理员是内置层级，金色花标，同时拥有管理权限。昵称可以在设置里点「编辑」修改，昵称可以重复。普通用户只能改自己的昵称，站点设置和管理功能只有管理员能用。
+- 账号有昵称和用户层级：注册完成都是普通用户（没有花标）；管理员在「用户管理 → 用户层级」里可以新增自定义层级（自己起名字，图标颜色绿/蓝/红/粉可选），再到每个用户的详情里给用户设置层级。管理员是内置层级，金色花标，同时拥有管理权限且不可被撤销；管理员可以把其他用户设为「授权管理」，同样拥有管理权限，之后可以撤销。昵称可以在设置里点「编辑」修改，昵称可以重复。普通用户只能改自己的昵称，站点设置和管理功能只有管理员能用。
 - 设置里有「文章管理」：可以删除文章，也可以给每篇文章单独设谁可以看——用户白名单、用户黑名单、层级白名单、层级黑名单四选一。文章管理顶部还有「默认允许的读者」，没有单独设置的文章统一按它决定（跟随站点设置，或上面四种名单）。
 - 开启注册后设置里有「用户管理」：可以按 ID、用户名或昵称搜索用户，封锁（可选时长或永久）或彻底删除用户。被封锁的账号登录后只会看到锁屏提示和可用日期。
 - 管理员在「设置 → 临时链接」开启后，文章下方出现转发图标：选有效期生成临时链接，持链接者只能看被分享的那一篇（顶部闹钟倒计时，无互动功能），到期失效；管理员可决定是否开放永久有效与最长有效时间。
@@ -109,7 +109,7 @@ TOTP 密钥等同于发表权限。请放进密码管理器里，不要提交到
 2. 点 **Create Database**，名字填 `tsutae-db`，然后创建。
 3. 复制数据库的 **Database ID**，稍后要填进配置。
 4. 打开这个数据库的 **Console**（SQL 编辑器）。
-5. 回到 GitHub，打开 Fork 里的 `migrations/` 目录，把 `0001` 到 `0010` 十个迁移文件按编号顺序，逐个复制全部内容粘贴到 Console 并执行。
+5. 回到 GitHub，打开 Fork 里的 `migrations/` 目录，把 `0001` 到 `0011` 十一个迁移文件按编号顺序，逐个复制全部内容粘贴到 Console 并执行。
 
 这一步会建好站点需要的全部表。只在第一次部署时做；以后如果项目新增迁移文件，再按编号执行新增的那一份。
 
@@ -292,7 +292,7 @@ User management (search, level seals, blocking, and deletion):
   - **Access without signing in**: anyone can read (off by default). Guests get a "Sign in with GitHub" button at the bottom of the sidebar.
   - **Allow registration**: other people can sign in with a GitHub account and are registered automatically (off by default).
   - **Post interactions**: comments and likes appear at the bottom of every post (off by default).
-- Accounts have nicknames and user levels: everyone who registers starts as a regular user (no seal); the administrator can add custom levels under "User management → User levels" (choose the name, and the seal color from green/blue/red/pink), then assign a level from each user's detail page. The administrator is a built-in level with a gold seal and full admin permissions. Nicknames can be changed by tapping "Edit" in Settings, and nicknames may repeat. Regular users can only change their own nickname; site settings and management features are administrator-only.
+- Accounts have nicknames and user levels: everyone who registers starts as a regular user (no seal); the administrator can add custom levels under "User management → User levels" (choose the name, and the seal color from green/blue/red/pink), then assign a level from each user's detail page. The administrator is a built-in level with a gold seal and full admin permissions and cannot be demoted; the administrator can make other users managers, who also get full admin permissions and can be demoted again later. Nicknames can be changed by tapping "Edit" in Settings, and nicknames may repeat. Regular users can only change their own nickname; site settings and management features are administrator-only.
 - Settings has "Post management": delete posts, and choose who can see each post individually — user allowlist, user blocklist, level allowlist, or level blocklist. At the top of post management is "Default allowed readers", which decides for posts without their own setting (follow the site settings, or one of the four lists above).
 - Once registration is on, Settings has "User management": search users by ID, username, or nickname, block them (for a chosen duration or permanently), or delete them entirely. A blocked account that signs in only sees a lock screen with the date it becomes available again.
 - Once the administrator enables "Settings → Temporary Links", a share icon appears under each post: pick a lifetime to mint a temporary link; whoever holds it sees only that post (alarm-clock countdown at the top, no interactions) until it expires. The administrator decides whether permanent links are allowed and the maximum lifetime.
@@ -360,7 +360,7 @@ Sign in to Cloudflare and create the three resources with the names below. Keepi
 2. Click **Create Database**, name it `tsutae-db`, and create it.
 3. Copy the **Database ID**; you will put it in the configuration shortly.
 4. Open the database's **Console** (SQL editor).
-5. Go back to GitHub, open the `migrations/` directory in your fork, and paste the full contents of the ten migration files `0001` through `0010` into the Console in order, running each one.
+5. Go back to GitHub, open the `migrations/` directory in your fork, and paste the full contents of the eleven migration files `0001` through `0011` into the Console in order, running each one.
 
 This creates all the tables the site needs. Only do it on first deployment; if the project adds migration files later, run just the new one by number.
 

@@ -56,6 +56,9 @@ export interface AuthorizedUser {
   /** Display name; may repeat across accounts, never an identity. */
   nickname: string | null;
   role: UserRole;
+  /** 1 = authorized manager promoted by an administrator (revocable);
+   *  the setup-bound owner administrator has 0 and cannot be demoted. */
+  admin_granted: number;
   /** Custom level badge, assigned by the administrator; null = ordinary. */
   level_id: number | null;
   level_name: string | null;
