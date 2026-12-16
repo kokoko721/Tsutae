@@ -6,10 +6,10 @@
  * account sees its own account row and sign-out.
  */
 
-import { api } from './api.js?v=20261217j';
-import { renderQr, copyText } from './qr.js?v=20261217j';
-import { applySiteTitle, applyTheme, fillTimezoneSelect, notify } from './ui.js?v=20261217j';
-import { LANGUAGES, applyLanguage } from './i18n.js?v=20261217j';
+import { api } from './api.js?v=20261217k';
+import { renderQr, copyText } from './qr.js?v=20261217k';
+import { applySiteTitle, applyTheme, fillTimezoneSelect, notify } from './ui.js?v=20261217k';
+import { LANGUAGES, applyLanguage } from './i18n.js?v=20261217k';
 
 const $ = (id) => document.getElementById(id);
 let stagedSecret = null;
@@ -553,6 +553,14 @@ function paintUserDetail() {
   status.classList.toggle('banned', Boolean(user.banned));
   paintLevelOptions();
   $('btn-unban-user').hidden = !user.banned;
+  for (const btn of document.querySelectorAll('#ban-options [data-ban-days]')) {
+    const raw = btn.dataset.banDays;
+    const selected = user.ban_permanent
+      ? raw === 'permanent'
+      : user.banned && raw !== 'permanent' &&
+        Math.ceil((user.banned_until - Date.now() / 1000) / 86400) === Number(raw);
+    btn.classList.toggle('selected', Boolean(selected));
+  }
   $('delete-user-confirm').hidden = true;
   $('btn-delete-user').hidden = false;
 }
@@ -787,6 +795,7 @@ export function bindSettingsEvents({ onSaved, onSignedOut }) {
     }
     commentOffset = res.next_offset ?? commentOffset;
     $('comment-history-empty').hidden = list.children.length > 0;
+    list.hidden = list.children.length === 0;
     $('btn-more-comments').hidden = !res.has_more;
   }
   $('row-temp-links')?.addEventListener('click', () => showLevel('tempLinks'));
@@ -989,6 +998,9 @@ export function bindSettingsEvents({ onSaved, onSignedOut }) {
   });
   for (const btn of document.querySelectorAll('#ban-options [data-ban-days]')) {
     btn.addEventListener('click', async () => {
+      for (const other of document.querySelectorAll('#ban-options [data-ban-days]')) {
+        other.classList.toggle('selected', other === btn);
+      }
       const raw = btn.dataset.banDays;
       const days = raw === 'permanent' ? null : Number.parseInt(raw, 10);
       if (days === null && !window.confirm(`永久封锁 @${currentUser.username}？`)) return;

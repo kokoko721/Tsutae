@@ -852,6 +852,7 @@ input:focus, select:focus {
 .modal-body { padding: 0 20px 28px; display: grid; gap: 16px; }
 /* One left edge and one right edge for everything in a group: nothing is
    sized to its own content, which is what left the old sheet ragged. */
+.setting-block:empty { display: none; }
 .setting-block {
   background: var(--group);
   border-radius: 18px;
@@ -1371,20 +1372,22 @@ html[data-resolved-theme="dark"] .toast, html[data-theme="dark"] .toast { backgr
 .comment-delete:hover { color: var(--danger); }
 .comment-empty {
   color: var(--fg-muted); font-size: 15px; margin: 0;
-  height: 100%; display: grid; place-items: center; text-align: center;
+  flex: 1; display: grid; place-items: center; text-align: center;
 }
 /* Composer stays put; the comments below scroll in their own region. */
 #comment-scroll {
   /* Grows with the comments, up to the fixed maximum. */
   max-height: min(56vh, 520px);
-  min-height: 72px;
+  min-height: 96px;
+  display: flex;
+  flex-direction: column;
   overflow-y: auto;
   overscroll-behavior: contain;
   border-top: 1px solid var(--hairline);
   margin-top: 10px;
   scrollbar-width: thin;
 }
-#comment-list { min-height: 100%; display: flex; flex-direction: column; }
+#comment-list { flex: 1; display: flex; flex-direction: column; }
 .notfound-text {
   font-size: 40px; line-height: 1.2; font-weight: 600;
   letter-spacing: -.01em; margin: 0; color: var(--fg);
