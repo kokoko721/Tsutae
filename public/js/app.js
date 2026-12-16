@@ -6,12 +6,12 @@
  * that navigation. No categories, no tags, no multi-level sections.
  */
 
-import { api } from './api.js?v=20261217v';
-import { renderMarkdown } from './markdown.js?v=20261217v';
-import { createNavigation } from './navigation.js?v=20261217v';
-import { applySiteTitle, applyTheme, fatal, notify, show, timezoneLabel } from './ui.js?v=20261217v';
-import { bindSettingsEvents, closeSettings, openSettings } from './settings.js?v=20261217v';
-import { BANNER_TEXT, LANGUAGES, applyLanguage, browserLanguage } from './i18n.js?v=20261217v';
+import { api } from './api.js?v=20261217w';
+import { renderMarkdown } from './markdown.js?v=20261217w';
+import { createNavigation } from './navigation.js?v=20261217w';
+import { applySiteTitle, applyTheme, fatal, notify, show, timezoneLabel } from './ui.js?v=20261217w';
+import { bindSettingsEvents, closeSettings, openSettings } from './settings.js?v=20261217w';
+import { BANNER_TEXT, LANGUAGES, applyLanguage, browserLanguage } from './i18n.js?v=20261217w';
 
 const $ = (id) => document.getElementById(id);
 
@@ -192,6 +192,7 @@ async function focusPendingComment() {
   } catch { /* ignore */ }
   if (!pending || pending.article_id !== state.articleId || !state.interactions) return;
   sessionStorage.removeItem('tsutae.focusComment');
+  setArchiveOpen(false, false);
   state.commentsOpen = true;
   if (pending.parent_id) state.openReplies.add(pending.parent_id);
   paintInteractions();
@@ -1085,7 +1086,7 @@ async function boot() {
   // 1. site not initialized yet -> wizard (backend decides, not the browser)
   if (!bootstrap.initialized) {
     show('setup');
-    const { initSetup } = await import('./setup.js?v=20261217v');
+    const { initSetup } = await import('./setup.js?v=20261217w');
     const wizard = initSetup({ onDone: () => boot() });
     try {
       await wizard.refresh();
