@@ -1045,6 +1045,12 @@ html[data-theme="dark"] .role-badge.admin .role-seal { color: #f0c420; }
 }
 .nav-row + .nav-row, .check-row + .check-row { border-top: 1px solid var(--hairline); }
 .nav-row:hover, .check-row:hover { color: var(--fg); }
+.nav-row, .check-row, .danger-row, .list-row, .interaction-btn, .comment-action {
+  -webkit-tap-highlight-color: transparent;
+}
+.nav-row:active, .check-row:active, .danger-row:active, .list-row:active {
+  background: transparent;
+}
 .row-chevron { color: var(--fg-tertiary); flex: none; }
 .nav-row-label { flex: 1; }
 .comment-history-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
