@@ -185,7 +185,16 @@ export default {
       }
       // Static front end (css, js, vendor).
       const asset = await env.ASSETS.fetch(request);
-      if (asset.status !== 404) return withSecurityHeaders(asset);
+      if (asset.status !== 404) {
+        // Workers Assets serves .ico as text/html, which browsers reject
+        // as a favicon; correct the type for the icon.
+        if (url.pathname === '/favicon.ico') {
+          const headers = new Headers(asset.headers);
+          headers.set('Content-Type', 'image/x-icon');
+          return withSecurityHeaders(new Response(asset.body, { status: asset.status, headers }));
+        }
+        return withSecurityHeaders(asset);
+      }
       // Unknown non-API path: serve the SPA document so hash routing works.
       return withSecurityHeaders(await serveDocument(env, request, url));
     }
