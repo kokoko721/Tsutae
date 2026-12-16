@@ -6,10 +6,10 @@
  * account sees its own account row and sign-out.
  */
 
-import { api } from './api.js?v=20261217k';
-import { renderQr, copyText } from './qr.js?v=20261217k';
-import { applySiteTitle, applyTheme, fillTimezoneSelect, notify } from './ui.js?v=20261217k';
-import { LANGUAGES, applyLanguage } from './i18n.js?v=20261217k';
+import { api } from './api.js?v=20261217m';
+import { renderQr, copyText } from './qr.js?v=20261217m';
+import { applySiteTitle, applyTheme, fillTimezoneSelect, notify } from './ui.js?v=20261217m';
+import { LANGUAGES, applyLanguage } from './i18n.js?v=20261217m';
 
 const $ = (id) => document.getElementById(id);
 let stagedSecret = null;
@@ -798,7 +798,47 @@ export function bindSettingsEvents({ onSaved, onSignedOut }) {
     list.hidden = list.children.length === 0;
     $('btn-more-comments').hidden = !res.has_more;
   }
-  $('row-temp-links')?.addEventListener('click', () => showLevel('tempLinks'));
+  async function loadShareLinks() {
+    const list = $('share-link-list');
+    if (!list) return;
+    try {
+      const res = await api.get('/api/admin/share-links');
+      list.replaceChildren();
+      for (const link of res.links ?? []) {
+        const row = el('div', 'nav-row share-link-row');
+        const main = el('span', 'comment-history-main');
+        main.append(el('span', 'comment-history-content', link.article_title));
+        const expiry = link.expires_at === null
+          ? '永久有效'
+          : `${formatDate(link.expires_at)} 到期`;
+        main.append(el('span', 'comment-history-meta',
+          `@${link.creator_username} · ${expiry}`));
+        const del = el('button', 'text-btn danger-text', '删除');
+        del.type = 'button';
+        del.addEventListener('click', async () => {
+          try {
+            await api.delete(`/api/admin/share-links/${link.token_hash}`);
+            row.remove();
+            $('share-link-empty').hidden = list.children.length > 0;
+            list.hidden = list.children.length === 0;
+            notify('链接已删除', 'ok');
+          } catch (error) {
+            notify(error.message, 'error');
+          }
+        });
+        row.append(main, del);
+        list.append(row);
+      }
+      $('share-link-empty').hidden = list.children.length > 0;
+      list.hidden = list.children.length === 0;
+    } catch (error) {
+      notify(error.message, 'error');
+    }
+  }
+  $('row-temp-links')?.addEventListener('click', () => {
+    showLevel('tempLinks');
+    loadShareLinks();
+  });
   $('set-temp-max')?.addEventListener('change', async (event) => {
     try {
       await api.patch('/api/settings', { temp_links_max_hours: Number(event.target.value) });

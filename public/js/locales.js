@@ -1,6 +1,10 @@
 /** UI translations keyed by the Simplified Chinese source string. */
 export const LOCALES = {
  "zh-Hant": {
+  "${formatDate(link.expires_at)} 到期": "${formatDate(link.expires_at)} 到期",
+  "链接已删除": "連結已刪除",
+  "暂无有效链接": "暫無有效連結",
+  "已生成的有效链接": "已生成的有效連結",
   "注册的用户默认是普通用户。自定义层级在「用户管理 → 用户层级」里新增；设为授权管理会同时给予管理员权限，之后可以撤销；管理员本人不可被撤销": "註冊的使用者預設是普通使用者。自訂層級在「使用者管理 → 使用者層級」裡新增；設為授權管理會同時給予管理員權限，之後可以撤銷；管理員本人不可被撤銷",
   "授权管理": "授權管理",
   "${days} \u5929 ${pad(hours)}:${pad(minutes)}:${pad(seconds)}": "${days} 天 ${pad(hours)}:${pad(minutes)}:${pad(seconds)}",
@@ -262,6 +266,10 @@ export const LOCALES = {
   "站点语言": "網站語言"
  },
  "ja": {
+  "${formatDate(link.expires_at)} 到期": "${formatDate(link.expires_at)} まで",
+  "链接已删除": "リンクを削除しました",
+  "暂无有效链接": "有効なリンクはありません",
+  "已生成的有效链接": "生成済みの有効なリンク",
   "注册的用户默认是普通用户。自定义层级在「用户管理 → 用户层级」里新增；设为授权管理会同时给予管理员权限，之后可以撤销；管理员本人不可被撤销": "登録したユーザーは通常ユーザーです。カスタムレベルは「ユーザー管理 → ユーザーレベル」で追加できます。管理権限にすると管理者権限も付与され、後から取り消せます。管理者本人は取り消せません",
   "授权管理": "管理権限",
   "${days} \u5929 ${pad(hours)}:${pad(minutes)}:${pad(seconds)}": "${days}日 ${pad(hours)}:${pad(minutes)}:${pad(seconds)}",
@@ -523,6 +531,10 @@ export const LOCALES = {
   "站点语言": "サイトの言語"
  },
  "ko": {
+  "${formatDate(link.expires_at)} 到期": "${formatDate(link.expires_at)} 만료",
+  "链接已删除": "링크가 삭제되었습니다",
+  "暂无有效链接": "유효한 링크가 없습니다",
+  "已生成的有效链接": "생성된 유효 링크",
   "注册的用户默认是普通用户。自定义层级在「用户管理 → 用户层级」里新增；设为授权管理会同时给予管理员权限，之后可以撤销；管理员本人不可被撤销": "등록한 사용자는 기본적으로 일반 사용자입니다. 맞춤 레벨은 「사용자 관리 → 사용자 레벨」에서 추가합니다. 관리 권한으로 설정하면 관리자 권한이 함께 부여되며 나중에 취소할 수 있습니다. 관리자 본인은 취소할 수 없습니다",
   "授权管理": "관리 권한",
   "${days} \u5929 ${pad(hours)}:${pad(minutes)}:${pad(seconds)}": "${days}일 ${pad(hours)}:${pad(minutes)}:${pad(seconds)}",
@@ -784,6 +796,10 @@ export const LOCALES = {
   "站点语言": "사이트 언어"
  },
  "en": {
+  "${formatDate(link.expires_at)} 到期": "Expires ${formatDate(link.expires_at)}",
+  "链接已删除": "Link Deleted",
+  "暂无有效链接": "No Active Links",
+  "已生成的有效链接": "Active Links",
   "注册的用户默认是普通用户。自定义层级在「用户管理 → 用户层级」里新增；设为授权管理会同时给予管理员权限，之后可以撤销；管理员本人不可被撤销": "Registered users start as regular users. Add custom levels under User management → User levels. Making someone a manager also grants administrator permissions and can be revoked later; the administrator cannot be revoked",
   "授权管理": "Manager",
   "${days} \u5929 ${pad(hours)}:${pad(minutes)}:${pad(seconds)}": "${days} d ${pad(hours)}:${pad(minutes)}:${pad(seconds)}",
@@ -1045,6 +1061,10 @@ export const LOCALES = {
   "站点语言": "Site language"
  },
  "es": {
+  "${formatDate(link.expires_at)} 到期": "Caduca el ${formatDate(link.expires_at)}",
+  "链接已删除": "Enlace eliminado",
+  "暂无有效链接": "No hay enlaces activos",
+  "已生成的有效链接": "Enlaces activos",
   "注册的用户默认是普通用户。自定义层级在「用户管理 → 用户层级」里新增；设为授权管理会同时给予管理员权限，之后可以撤销；管理员本人不可被撤销": "Las personas registradas empiezan como usuarias normales. Añade niveles personalizados en Gestión de usuarios → Niveles de usuario. Convertir a alguien en gestor también le da permisos de administrador y puede revocarse después; el administrador no puede ser revocado",
   "授权管理": "Gestor",
   "${days} \u5929 ${pad(hours)}:${pad(minutes)}:${pad(seconds)}": "${days} d ${pad(hours)}:${pad(minutes)}:${pad(seconds)}",

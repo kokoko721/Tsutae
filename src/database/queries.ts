@@ -780,6 +780,31 @@ export async function deleteShareLink(env: Env, tokenHash: string): Promise<void
 }
 
 /** Expired links are removed outright, not just refused. */
+export interface ShareLinkRow {
+  token_hash: string;
+  article_id: string;
+  article_title: string;
+  created_by: number;
+  creator_username: string;
+  creator_nickname: string | null;
+  expires_at: number | null;
+  created_at: number;
+}
+
+export async function listShareLinks(env: Env): Promise<ShareLinkRow[]> {
+  return all<ShareLinkRow>(
+    env,
+    `SELECT sl.token_hash, sl.article_id, a.title AS article_title,
+            sl.created_by, u.username AS creator_username,
+            u.nickname AS creator_nickname, sl.expires_at, sl.created_at
+       FROM share_links sl
+       JOIN articles a ON a.id = sl.article_id
+       JOIN authorized_user u ON u.id = sl.created_by
+      ORDER BY sl.created_at DESC
+      LIMIT 200`
+  );
+}
+
 export async function deleteExpiredShareLinks(env: Env): Promise<void> {
   await run(
     env,

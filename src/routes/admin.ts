@@ -360,6 +360,24 @@ export async function patchAdminUserLevel(ctx: AdminRouteCtx): Promise<Response>
   return json({ success: true, user: updated ? publicUser(updated) : null });
 }
 
+/** GET /api/admin/share-links — still-valid temporary links. */
+export async function getAdminShareLinks(ctx: AdminRouteCtx): Promise<Response> {
+  const { env, request } = ctx;
+  await requireAdmin(env, request);
+  await q.deleteExpiredShareLinks(env);
+  return json({ success: true, links: await q.listShareLinks(env) });
+}
+
+/** DELETE /api/admin/share-links/:hash — revoke one link. */
+export async function deleteAdminShareLink(ctx: AdminRouteCtx): Promise<Response> {
+  const { env, request, params } = ctx;
+  await requireAdmin(env, request);
+  const hash = params.hash ?? '';
+  if (!/^[0-9a-f]{64}$/.test(hash)) throw errors.notFound('Link not found');
+  await q.deleteShareLink(env, hash);
+  return json({ success: true, deleted: hash });
+}
+
 export const adminRoutes: Record<string, (ctx: AdminRouteCtx) => Promise<Response>> = {
   'GET /api/admin/articles': getAdminArticles,
   'GET /api/admin/articles/:id': getAdminArticle,
@@ -376,4 +394,6 @@ export const adminRoutes: Record<string, (ctx: AdminRouteCtx) => Promise<Respons
   'PATCH /api/admin/levels/:id': patchAdminLevel,
   'DELETE /api/admin/levels/:id': deleteAdminLevel,
   'PATCH /api/admin/users/:id/level': patchAdminUserLevel,
+  'GET /api/admin/share-links': getAdminShareLinks,
+  'DELETE /api/admin/share-links/:hash': deleteAdminShareLink,
 };

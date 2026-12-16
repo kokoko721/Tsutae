@@ -923,6 +923,7 @@ html[data-theme="dark"] .role-badge.admin .role-seal { color: #f0c420; }
 }
 
 .text-btn.muted { color: var(--fg-muted); }
+.text-btn.danger-text { color: var(--danger); }
 #nickname-form { display: block; }
 #nickname-form input {
   width: 100%;
