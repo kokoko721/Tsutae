@@ -6,12 +6,12 @@
  * that navigation. No categories, no tags, no multi-level sections.
  */
 
-import { api } from './api.js?v=20261217r';
-import { renderMarkdown } from './markdown.js?v=20261217r';
-import { createNavigation } from './navigation.js?v=20261217r';
-import { applySiteTitle, applyTheme, fatal, notify, show, timezoneLabel } from './ui.js?v=20261217r';
-import { bindSettingsEvents, closeSettings, openSettings } from './settings.js?v=20261217r';
-import { BANNER_TEXT, LANGUAGES, applyLanguage, browserLanguage } from './i18n.js?v=20261217r';
+import { api } from './api.js?v=20261217s';
+import { renderMarkdown } from './markdown.js?v=20261217s';
+import { createNavigation } from './navigation.js?v=20261217s';
+import { applySiteTitle, applyTheme, fatal, notify, show, timezoneLabel } from './ui.js?v=20261217s';
+import { bindSettingsEvents, closeSettings, openSettings } from './settings.js?v=20261217s';
+import { BANNER_TEXT, LANGUAGES, applyLanguage, browserLanguage } from './i18n.js?v=20261217s';
 
 const $ = (id) => document.getElementById(id);
 
@@ -33,6 +33,7 @@ const state = {
   tempLinks: { enabled: false, allow_permanent: false, max_hours: 0 },
   shareMode: false,
   expandedReplies: new Set(),
+  openReplies: new Set(),
   replyTarget: null,
 };
 
@@ -233,6 +234,8 @@ function findComment(id) {
 
 const HEART_SMALL =
   '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path class="heart-shape" d="M12 19.4 C8.2 16.4 3.5 13.0 3.5 9.4 C3.5 6.5 5.4 4.7 7.8 4.7 C9.6 4.7 11.2 5.8 12 7.4 C12.8 5.8 14.4 4.7 16.2 4.7 C18.6 4.7 20.5 6.5 20.5 9.4 C20.5 13.0 15.8 16.4 12 19.4 Z"/></svg>';
+const COMMENT_SMALL =
+  '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"/></svg>';
 
 function commentNode(comment, isReply) {
   const item = document.createElement('div');
@@ -278,6 +281,25 @@ function commentNode(comment, isReply) {
 
   const actions = document.createElement('div');
   actions.className = 'comment-actions';
+  if (!isReply) {
+    const repliesBtn = document.createElement('button');
+    repliesBtn.className = 'comment-action replies-action';
+    repliesBtn.type = 'button';
+    repliesBtn.setAttribute('aria-expanded', String(state.openReplies.has(comment.id)));
+    repliesBtn.setAttribute('aria-label', '查看回复');
+    repliesBtn.innerHTML = COMMENT_SMALL;
+    if (comment.replies.length > 0) {
+      const count = document.createElement('span');
+      count.textContent = String(comment.replies.length);
+      repliesBtn.append(count);
+    }
+    repliesBtn.addEventListener('click', () => {
+      if (state.openReplies.has(comment.id)) state.openReplies.delete(comment.id);
+      else state.openReplies.add(comment.id);
+      paintInteractions();
+    });
+    actions.append(repliesBtn);
+  }
   const likeBtn = document.createElement('button');
   likeBtn.className = 'comment-action like-action';
   likeBtn.type = 'button';
@@ -367,7 +389,7 @@ function commentNode(comment, isReply) {
     main.append(replyComposer(comment));
   }
 
-  if (!isReply && comment.replies.length > 0) {
+  if (!isReply && comment.replies.length > 0 && state.openReplies.has(comment.id)) {
     const repliesBox = document.createElement('div');
     repliesBox.className = 'reply-list';
     const expanded = state.expandedReplies.has(comment.id);
@@ -434,6 +456,7 @@ function replyComposer(target) {
       if (found) {
         found.top.replies.push(res.comment);
         state.expandedReplies.add(found.top.id);
+        state.openReplies.add(found.top.id);
       }
       state.interactions.comment_count = res.comment_count;
       state.replyTarget = null;
@@ -990,7 +1013,7 @@ async function boot() {
   // 1. site not initialized yet -> wizard (backend decides, not the browser)
   if (!bootstrap.initialized) {
     show('setup');
-    const { initSetup } = await import('./setup.js?v=20261217r');
+    const { initSetup } = await import('./setup.js?v=20261217s');
     const wizard = initSetup({ onDone: () => boot() });
     try {
       await wizard.refresh();
