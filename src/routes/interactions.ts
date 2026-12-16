@@ -337,6 +337,7 @@ export async function postCommentPin(ctx: InteractionRouteCtx): Promise<Response
   const id = validateArticleId(params.id);
   const comment = await q.getComment(env, id);
   if (!comment) throw errors.notFound('Comment not found');
+  if (comment.parent_id) throw errors.forbidden('回复不能置顶');
   const wantPin = comment.pinned_at === null;
   if (user.admin_granted) {
     // An authorized manager cannot undo (or replace) the administrator's pin.

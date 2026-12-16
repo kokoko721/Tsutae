@@ -6,12 +6,12 @@
  * that navigation. No categories, no tags, no multi-level sections.
  */
 
-import { api } from './api.js?v=20261217w';
-import { renderMarkdown } from './markdown.js?v=20261217w';
-import { createNavigation } from './navigation.js?v=20261217w';
-import { applySiteTitle, applyTheme, fatal, notify, show, timezoneLabel } from './ui.js?v=20261217w';
-import { bindSettingsEvents, closeSettings, openSettings } from './settings.js?v=20261217w';
-import { BANNER_TEXT, LANGUAGES, applyLanguage, browserLanguage } from './i18n.js?v=20261217w';
+import { api } from './api.js?v=20261217x';
+import { renderMarkdown } from './markdown.js?v=20261217x';
+import { createNavigation } from './navigation.js?v=20261217x';
+import { applySiteTitle, applyTheme, fatal, notify, show, timezoneLabel } from './ui.js?v=20261217x';
+import { bindSettingsEvents, closeSettings, openSettings } from './settings.js?v=20261217x';
+import { BANNER_TEXT, LANGUAGES, applyLanguage, browserLanguage } from './i18n.js?v=20261217x';
 
 const $ = (id) => document.getElementById(id);
 
@@ -426,7 +426,7 @@ function commentNode(comment, isReply) {
   const ownerPinExists = (state.interactions?.comments ?? []).some(
     (c) => c.pinned_by_owner || c.replies?.some((r) => r.pinned_by_owner)
   );
-  if (state.user?.role === 'admin' && !(state.user.admin_granted && ownerPinExists)) {
+  if (!isReply && state.user?.role === 'admin' && !(state.user.admin_granted && ownerPinExists)) {
     const pinBtn = document.createElement('button');
     pinBtn.className = 'comment-action pin-action';
     pinBtn.type = 'button';
@@ -1086,7 +1086,7 @@ async function boot() {
   // 1. site not initialized yet -> wizard (backend decides, not the browser)
   if (!bootstrap.initialized) {
     show('setup');
-    const { initSetup } = await import('./setup.js?v=20261217w');
+    const { initSetup } = await import('./setup.js?v=20261217x');
     const wizard = initSetup({ onDone: () => boot() });
     try {
       await wizard.refresh();
