@@ -6,10 +6,10 @@
  * account sees its own account row and sign-out.
  */
 
-import { api } from './api.js?v=20261217f';
-import { renderQr, copyText } from './qr.js?v=20261217f';
-import { applySiteTitle, applyTheme, fillTimezoneSelect, notify } from './ui.js?v=20261217f';
-import { LANGUAGES, applyLanguage } from './i18n.js?v=20261217f';
+import { api } from './api.js?v=20261217g';
+import { renderQr, copyText } from './qr.js?v=20261217g';
+import { applySiteTitle, applyTheme, fillTimezoneSelect, notify } from './ui.js?v=20261217g';
+import { LANGUAGES, applyLanguage } from './i18n.js?v=20261217g';
 
 const $ = (id) => document.getElementById(id);
 let stagedSecret = null;
@@ -452,7 +452,9 @@ function paintLevelOptions() {
     const label = el('span', `check-main level-check-label ${option.color ?? ''}`);
     if (option.color) label.innerHTML = SEAL_SVG;
     label.append(document.createTextNode(option.name));
-    row.append(label);
+    const mark = el('span', 'check-mark');
+    mark.innerHTML = '<svg class="row-check" width="17" height="13" viewBox="0 0 17 13" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M1.5 7 6 11.5 15.5 1.5"/></svg>';
+    row.append(label, mark);
     row.disabled = Boolean(isSelf);
     row.addEventListener('click', async () => {
       if (option.selected) return;
