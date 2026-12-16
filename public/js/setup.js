@@ -6,9 +6,9 @@
  * rejects any step whose prerequisites are unmet.
  */
 
-import { api } from './api.js?v=20261216q';
-import { renderQr, copyText } from './qr.js?v=20261216q';
-import { fillTimezoneSelect } from './ui.js?v=20261216q';
+import { api } from './api.js?v=20261216r';
+import { renderQr, copyText } from './qr.js?v=20261216r';
+import { fillTimezoneSelect } from './ui.js?v=20261216r';
 
 const PANELS = ['gate', '1', '2', '3', '4'];
 
