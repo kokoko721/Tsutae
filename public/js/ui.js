@@ -2,7 +2,7 @@
  * Shared UI helpers: view switching, theme resolution, toast.
  */
 
-const VIEWS = ['boot', 'error', 'login', 'setup', 'app'];
+const VIEWS = ['boot', 'error', 'login', 'setup', 'app', 'notfound'];
 const media = window.matchMedia('(prefers-color-scheme: dark)');
 
 let currentTheme = 'system';

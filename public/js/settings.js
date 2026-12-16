@@ -6,10 +6,10 @@
  * account sees its own account row and sign-out.
  */
 
-import { api } from './api.js?v=20261216s';
-import { renderQr, copyText } from './qr.js?v=20261216s';
-import { applySiteTitle, applyTheme, fillTimezoneSelect, notify } from './ui.js?v=20261216s';
-import { LANGUAGES, applyLanguage } from './i18n.js?v=20261216s';
+import { api } from './api.js?v=20261217a';
+import { renderQr, copyText } from './qr.js?v=20261217a';
+import { applySiteTitle, applyTheme, fillTimezoneSelect, notify } from './ui.js?v=20261217a';
+import { LANGUAGES, applyLanguage } from './i18n.js?v=20261217a';
 
 const $ = (id) => document.getElementById(id);
 let stagedSecret = null;
@@ -107,6 +107,7 @@ const LEVELS = {
   levels: { panel: 'panel-levels', title: '用户层级', back: 'users', backLabel: '用户管理' },
   level: { panel: 'panel-level', title: '层级', back: 'levels', backLabel: '用户层级' },
   comments: { panel: 'panel-comments', title: '评论足迹', back: 'home', backLabel: '设置' },
+  tempLinks: { panel: 'panel-temp-links', title: '临时链接', back: 'home', backLabel: '设置' },
 };
 
 function showLevel(name) {
@@ -630,6 +631,24 @@ async function refresh(onSaved) {
     paintSwitch('set-public-access', res.settings.public_access);
     paintSwitch('set-allow-registration', res.settings.allow_registration);
     paintSwitch('set-interactions', res.settings.interactions_enabled);
+    const tempLinks = res.settings.temp_links ?? { enabled: false, allow_permanent: false, max_hours: 720 };
+    paintSwitch('set-temp-links', tempLinks.enabled);
+    paintSwitch('set-temp-permanent', tempLinks.allow_permanent);
+    const maxSelect = $('set-temp-max');
+    if (maxSelect) {
+      maxSelect.replaceChildren(
+        ...[
+          [1, '1 小时'], [6, '6 小时'], [24, '1 天'], [72, '3 天'],
+          [168, '7 天'], [720, '30 天'], [2160, '90 天'], [8760, '365 天'],
+        ].map(([hours, label]) => {
+          const option = document.createElement('option');
+          option.value = String(hours);
+          option.textContent = label;
+          return option;
+        })
+      );
+      maxSelect.value = String(tempLinks.max_hours);
+    }
     isAdmin = Boolean(res.is_admin);
     // Site-wide controls and management are the administrator's alone.
     $('site-settings-block').hidden = !isAdmin;
@@ -768,6 +787,16 @@ export function bindSettingsEvents({ onSaved, onSignedOut }) {
     $('comment-history-empty').hidden = list.children.length > 0;
     $('btn-more-comments').hidden = !res.has_more;
   }
+  $('row-temp-links')?.addEventListener('click', () => showLevel('tempLinks'));
+  $('set-temp-max')?.addEventListener('change', async (event) => {
+    try {
+      await api.patch('/api/settings', { temp_links_max_hours: Number(event.target.value) });
+      notify('已保存', 'ok');
+      callbacks.onSaved?.({});
+    } catch (error) {
+      notify(error.message, 'error');
+    }
+  });
   $('row-comment-history')?.addEventListener('click', async () => {
     showLevel('comments');
     try {
@@ -782,6 +811,8 @@ export function bindSettingsEvents({ onSaved, onSignedOut }) {
     ['set-public-access', 'public_access'],
     ['set-allow-registration', 'allow_registration'],
     ['set-interactions', 'interactions_enabled'],
+    ['set-temp-links', 'temp_links_enabled'],
+    ['set-temp-permanent', 'temp_links_allow_permanent'],
   ]) {
     $(id)?.addEventListener('click', (event) => {
       const next = event.currentTarget.getAttribute('aria-checked') !== 'true';

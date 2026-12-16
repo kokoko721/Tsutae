@@ -6,12 +6,12 @@
  * that navigation. No categories, no tags, no multi-level sections.
  */
 
-import { api } from './api.js?v=20261216s';
-import { renderMarkdown } from './markdown.js?v=20261216s';
-import { createNavigation } from './navigation.js?v=20261216s';
-import { applySiteTitle, applyTheme, fatal, notify, show, timezoneLabel } from './ui.js?v=20261216s';
-import { bindSettingsEvents, closeSettings, openSettings } from './settings.js?v=20261216s';
-import { BANNER_TEXT, LANGUAGES, applyLanguage, browserLanguage } from './i18n.js?v=20261216s';
+import { api } from './api.js?v=20261217a';
+import { renderMarkdown } from './markdown.js?v=20261217a';
+import { createNavigation } from './navigation.js?v=20261217a';
+import { applySiteTitle, applyTheme, fatal, notify, show, timezoneLabel } from './ui.js?v=20261217a';
+import { bindSettingsEvents, closeSettings, openSettings } from './settings.js?v=20261217a';
+import { BANNER_TEXT, LANGUAGES, applyLanguage, browserLanguage } from './i18n.js?v=20261217a';
 
 const $ = (id) => document.getElementById(id);
 
@@ -25,7 +25,9 @@ const state = {
   user: null,
   articleId: null,
   interactions: null,
-  commentsExpanded: false,
+  commentsOpen: false,
+  tempLinks: { enabled: false, allow_permanent: false, max_hours: 0 },
+  shareMode: false,
   expandedReplies: new Set(),
   replyTarget: null,
 };
@@ -117,13 +119,14 @@ const interactionsCache = new Map();
 let loadingMoreComments = false;
 
 async function loadInteractions(articleId) {
+  if (state.shareMode) return;
   const bar = $('interaction-bar');
   const section = $('comment-section');
   if (!bar || !section) return;
   bar.hidden = true;
   section.hidden = true;
   state.interactions = null;
-  state.commentsExpanded = false;
+  state.commentsOpen = false;
   state.expandedReplies = new Set();
   state.replyTarget = null;
   const cached = interactionsCache.get(articleId);
@@ -150,7 +153,7 @@ async function loadInteractions(articleId) {
  *  20 top-level comments are fetched. */
 async function loadMoreComments() {
   const data = state.interactions;
-  if (!data?.comments_has_more || loadingMoreComments || !state.commentsExpanded) return;
+  if (!data?.comments_has_more || loadingMoreComments || !state.commentsOpen) return;
   loadingMoreComments = true;
   const articleId = state.articleId;
   try {
@@ -177,9 +180,12 @@ async function loadMoreComments() {
 
 function paintInteractions() {
   const data = state.interactions;
-  if (!data) return;
+  if (!data || state.shareMode) return;
   $('interaction-bar').hidden = false;
-  $('comment-section').hidden = false;
+  // Comments stay folded until the comment icon is tapped.
+  $('comment-section').hidden = !state.commentsOpen;
+  $('btn-comment').setAttribute('aria-expanded', String(state.commentsOpen));
+  $('btn-repost').hidden = !state.tempLinks.enabled;
   $('comment-count').textContent = data.comment_count > 0 ? String(data.comment_count) : '';
   $('like-count').textContent = data.like_count > 0 ? String(data.like_count) : '';
   $('btn-like').setAttribute('aria-pressed', String(Boolean(data.liked)));
@@ -201,22 +207,11 @@ function paintInteractions() {
   if (commentsOpen && data.comments.length === 0) {
     const empty = document.createElement('p');
     empty.className = 'comment-empty';
-    empty.textContent = '还没有评论';
+    empty.textContent = '暂无评论';
     list.append(empty);
   }
-  // Collapsed, the section shows the newest three top-level comments.
-  const visible = state.commentsExpanded ? data.comments : data.comments.slice(0, 3);
-  for (const comment of visible) {
+  for (const comment of data.comments) {
     list.append(commentNode(comment, false));
-  }
-  const expandBtn = $('btn-expand-comments');
-  if (commentsOpen && (data.comments.length > 3 || data.comments_has_more)) {
-    expandBtn.hidden = false;
-    expandBtn.textContent = state.commentsExpanded
-      ? '收起评论'
-      : `展开全部 ${data.comment_count} 条评论`;
-  } else {
-    expandBtn.hidden = true;
   }
   if (state.replyTarget) {
     document.querySelector('.reply-composer textarea')?.focus();
@@ -295,12 +290,19 @@ function commentNode(comment, isReply) {
       notify('登录后可以点赞', 'info');
       return;
     }
+    // Optimistic: flip now, reconcile with the server, revert on failure.
+    const prev = { liked: comment.liked, like_count: comment.like_count };
+    comment.liked = !comment.liked;
+    comment.like_count += comment.liked ? 1 : -1;
+    paintInteractions();
     try {
       const res = await api.post(`/api/comments/${encodeURIComponent(comment.id)}/like`, {});
       comment.liked = res.liked;
       comment.like_count = res.like_count;
       paintInteractions();
     } catch (error) {
+      Object.assign(comment, prev);
+      paintInteractions();
       notify(error.message, 'error');
     }
   });
@@ -329,20 +331,27 @@ function commentNode(comment, isReply) {
     del.type = 'button';
     del.textContent = '删除';
     del.addEventListener('click', async () => {
+      const snapshot = JSON.stringify(state.interactions.comments);
+      const prevCount = state.interactions.comment_count;
+      const found = findComment(comment.id);
+      if (found) {
+        if (found.top === found.comment) {
+          state.interactions.comments = state.interactions.comments.filter((c) => c.id !== comment.id);
+        } else {
+          found.top.replies = found.top.replies.filter((r) => r.id !== comment.id);
+        }
+      }
+      state.interactions.comment_count = Math.max(0, prevCount - 1);
+      paintInteractions();
       try {
         const res = await api.delete(`/api/comments/${encodeURIComponent(comment.id)}`);
-        const found = findComment(comment.id);
-        if (found) {
-          if (found.top === found.comment) {
-            state.interactions.comments = state.interactions.comments.filter((c) => c.id !== comment.id);
-          } else {
-            found.top.replies = found.top.replies.filter((r) => r.id !== comment.id);
-          }
-        }
         state.interactions.comment_count = res.comment_count;
         paintInteractions();
         notify('评论已删除', 'ok');
       } catch (error) {
+        state.interactions.comments = JSON.parse(snapshot);
+        state.interactions.comment_count = prevCount;
+        paintInteractions();
         notify(error.message, 'error');
       }
     });
@@ -421,8 +430,6 @@ function replyComposer(target) {
       if (found) {
         found.top.replies.push(res.comment);
         state.expandedReplies.add(found.top.id);
-        const topIndex = state.interactions.comments.indexOf(found.top);
-        if (topIndex >= 3) state.commentsExpanded = true;
       }
       state.interactions.comment_count = res.comment_count;
       state.replyTarget = null;
@@ -437,14 +444,73 @@ function replyComposer(target) {
   return box;
 }
 
+const SHARE_DURATIONS = [
+  { hours: 1, label: '1 小时' },
+  { hours: 6, label: '6 小时' },
+  { hours: 24, label: '1 天' },
+  { hours: 72, label: '3 天' },
+  { hours: 168, label: '7 天' },
+  { hours: 720, label: '30 天' },
+  { hours: 2160, label: '90 天' },
+  { hours: 8760, label: '365 天' },
+];
+
+function wireShare() {
+  $('btn-repost')?.addEventListener('click', () => {
+    if (!state.authenticated) {
+      notify('登录后可以转发', 'info');
+      return;
+    }
+    const box = $('share-durations');
+    box.replaceChildren();
+    $('share-result').hidden = true;
+    const options = SHARE_DURATIONS.filter((d) => d.hours <= state.tempLinks.max_hours);
+    if (state.tempLinks.allow_permanent) options.push({ hours: null, label: '永久有效' });
+    for (const option of options) {
+      const row = document.createElement('button');
+      row.className = 'nav-row';
+      row.type = 'button';
+      const label = document.createElement('span');
+      label.textContent = option.label;
+      row.append(label);
+      row.addEventListener('click', async () => {
+        row.disabled = true;
+        try {
+          const res = await api.post(
+            `/api/articles/${encodeURIComponent(state.articleId)}/share`,
+            { duration_hours: option.hours }
+          );
+          $('share-link').value = `${location.origin}/#/share/${res.token}`;
+          $('share-result').hidden = false;
+        } catch (error) {
+          notify(error.message, 'error');
+        } finally {
+          row.disabled = false;
+        }
+      });
+      box.append(row);
+    }
+    $('modal-share').hidden = false;
+  });
+  $('btn-close-share')?.addEventListener('click', () => {
+    $('modal-share').hidden = true;
+  });
+  $('btn-copy-share')?.addEventListener('click', async () => {
+    try {
+      await navigator.clipboard.writeText($('share-link').value);
+      notify('链接已复制', 'ok');
+    } catch {
+      $('share-link').select();
+    }
+  });
+}
+
 function wireInteractions() {
-  window.addEventListener(
+  $('comment-scroll')?.addEventListener(
     'scroll',
-    () => {
-      if (!state.commentsExpanded || !state.interactions?.comments_has_more) return;
-      const nearBottom =
-        window.innerHeight + window.scrollY >= document.documentElement.scrollHeight - 600;
-      if (nearBottom) loadMoreComments();
+    (event) => {
+      const box = event.currentTarget;
+      if (box.scrollTop + box.clientHeight >= box.scrollHeight - 300) loadMoreComments();
     },
     { passive: true }
   );
@@ -453,32 +519,37 @@ function wireInteractions() {
       notify('登录后可以点赞', 'info');
       return;
     }
+    const data = state.interactions;
+    const prev = { liked: data.liked, like_count: data.like_count };
+    data.liked = !data.liked;
+    data.like_count += data.liked ? 1 : -1;
+    paintInteractions();
+    const btn = $('btn-like');
+    btn.classList.remove('pop');
+    void btn.offsetWidth;
+    btn.classList.add('pop');
     try {
       const res = await api.post(`/api/articles/${encodeURIComponent(state.articleId)}/like`, {});
-      state.interactions.liked = res.liked;
-      state.interactions.like_count = res.like_count;
+      data.liked = res.liked;
+      data.like_count = res.like_count;
       paintInteractions();
-      const btn = $('btn-like');
-      btn.classList.remove('pop');
-      void btn.offsetWidth;
-      btn.classList.add('pop');
     } catch (error) {
+      Object.assign(data, prev);
+      paintInteractions();
       notify(error.message, 'error');
     }
   });
   $('btn-comment')?.addEventListener('click', () => {
-    $('comment-section')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-    if (state.authenticated && state.interactions?.comments_enabled) {
-      setTimeout(() => $('comment-input')?.focus(), 350);
-    }
-  });
-  $('btn-expand-comments')?.addEventListener('click', () => {
-    state.commentsExpanded = !state.commentsExpanded;
+    state.commentsOpen = !state.commentsOpen;
     paintInteractions();
-    if (!state.commentsExpanded) {
+    if (state.commentsOpen) {
       $('comment-section')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      if (state.authenticated && state.interactions?.comments_enabled) {
+        setTimeout(() => $('comment-input')?.focus(), 350);
+      }
     }
   });
+  wireShare();
   const input = $('comment-input');
   input?.addEventListener('input', () => {
     $('btn-post-comment').disabled = input.value.trim().length === 0;
@@ -489,15 +560,40 @@ function wireInteractions() {
     const content = input.value.trim();
     if (!content) return;
     $('btn-post-comment').disabled = true;
+    const temp = {
+      id: `temp-${Date.now()}`,
+      content,
+      created_at: Math.floor(Date.now() / 1000),
+      like_count: 0,
+      liked: false,
+      can_delete: false,
+      reply_to: null,
+      replies: [],
+      author: {
+        username: state.user?.username ?? '',
+        nickname: state.user?.nickname ?? null,
+        avatar_url: state.user?.avatar_url ?? null,
+        level: state.user?.level ?? null,
+      },
+    };
+    state.interactions.comments.unshift(temp);
+    state.interactions.comment_count += 1;
+    input.value = '';
+    input.style.height = 'auto';
+    paintInteractions();
+    $('comment-scroll').scrollTop = 0;
     try {
       const res = await api.post(`/api/articles/${encodeURIComponent(state.articleId)}/comments`, { content });
-      state.interactions.comments.unshift(res.comment);
+      const index = state.interactions.comments.indexOf(temp);
+      if (index >= 0) state.interactions.comments[index] = res.comment;
       state.interactions.comments_next_offset += 1;
       state.interactions.comment_count = res.comment_count;
-      input.value = '';
-      input.style.height = 'auto';
       paintInteractions();
     } catch (error) {
+      state.interactions.comments = state.interactions.comments.filter((c) => c !== temp);
+      state.interactions.comment_count = Math.max(0, state.interactions.comment_count - 1);
+      paintInteractions();
+      input.value = content;
       notify(error.message, 'error');
       $('btn-post-comment').disabled = false;
     }
@@ -556,9 +652,8 @@ async function loadById(id) {
     state.index = await ensureListContains(res.article.id);
     updatePager(res.article.id);
     navigation?.markSelected(res.article.id);
-  } catch (error) {
-    notify(`无法打开这篇文章：${error.message}`, 'error');
-    showEmpty();
+  } catch {
+    show('notfound');
   } finally {
     setLoading(false);
   }
@@ -610,12 +705,69 @@ async function step(delta) {
 // --------------------------------------------------------------------------
 // routing (hash based, so static assets stay in charge of the document)
 // --------------------------------------------------------------------------
+let shareCountdownTimer = null;
+function startShareCountdown(expiresAt) {
+  const box = $('share-countdown');
+  const text = $('share-countdown-text');
+  box.hidden = false;
+  clearInterval(shareCountdownTimer);
+  if (expiresAt === null) {
+    text.textContent = '永久有效';
+    return;
+  }
+  const tick = () => {
+    const left = expiresAt - Math.floor(Date.now() / 1000);
+    if (left <= 0) {
+      clearInterval(shareCountdownTimer);
+      show('notfound');
+      return;
+    }
+    const days = Math.floor(left / 86400);
+    const hours = Math.floor((left % 86400) / 3600);
+    const minutes = Math.floor((left % 3600) / 60);
+    const seconds = left % 60;
+    const pad = (n) => String(n).padStart(2, '0');
+    text.textContent =
+      days > 0
+        ? `${days} 天 ${pad(hours)}:${pad(minutes)}:${pad(seconds)}`
+        : `${pad(hours)}:${pad(minutes)}:${pad(seconds)}`;
+  };
+  tick();
+  shareCountdownTimer = setInterval(tick, 1000);
+}
+
+async function loadShare(token) {
+  const seq = ++loadSeq;
+  setLoading(true);
+  try {
+    const res = await api.get(`/api/share/${encodeURIComponent(token)}`);
+    if (seq !== loadSeq) return;
+    state.shareMode = true;
+    paint(res.article);
+    state.index = -1;
+    // Only this article: no archive, no pager, no interactions.
+    $('btn-toggle-archive').hidden = true;
+    $('topbar-meta').hidden = true;
+    document.querySelector('.pager').hidden = true;
+    $('interaction-bar').hidden = true;
+    $('comment-section').hidden = true;
+    startShareCountdown(res.expires_at);
+  } catch {
+    show('notfound');
+  } finally {
+    setLoading(false);
+  }
+}
+
 function route() {
   const hash = location.hash || '#/';
   if (hash.startsWith('#/setup')) return; // handled by the wizard view
-  const match = /^#\/article\/([A-Za-z0-9_-]{6,40})/.exec(hash);
-  if (match) return loadById(match[1]);
-  return loadLatest();
+  const article = /^#\/article\/([A-Za-z0-9_-]{6,40})$/.exec(hash);
+  if (article) return loadById(article[1]);
+  const share = /^#\/share\/([A-Za-z0-9_-]{16,64})$/.exec(hash);
+  if (share) return loadShare(share[1]);
+  if (hash === '#/' || hash === '#') return loadLatest();
+  show('notfound');
 }
 
 window.addEventListener('hashchange', () => {
@@ -828,7 +980,7 @@ async function boot() {
   // 1. site not initialized yet -> wizard (backend decides, not the browser)
   if (!bootstrap.initialized) {
     show('setup');
-    const { initSetup } = await import('./setup.js?v=20261216s');
+    const { initSetup } = await import('./setup.js?v=20261217a');
     const wizard = initSetup({ onDone: () => boot() });
     try {
       await wizard.refresh();
@@ -849,6 +1001,7 @@ async function boot() {
 
   state.authenticated = Boolean(bootstrap.authenticated);
   state.user = bootstrap.user ?? null;
+  state.tempLinks = bootstrap.temp_links ?? state.tempLinks;
 
   // 1b. banned account -> lock screen with the ban notice, even when the
   // blog is public. Signing out returns to the guest view.
@@ -874,6 +1027,20 @@ async function boot() {
       try { await api.post('/api/logout', {}); } catch { /* reload anyway */ }
       location.reload();
     });
+    return;
+  }
+
+  // A temporary share link reads its one article even on a private site.
+  if (/^#\/share\/[A-Za-z0-9_-]{16,64}$/.test(location.hash)) {
+    applySiteTitle(bootstrap.preferences?.site_name);
+    paintAccountEntry();
+    wireApp();
+    show('app');
+    await route();
+    return;
+  }
+  if (location.pathname !== '/' && location.pathname !== '/index.html') {
+    show('notfound');
     return;
   }
 

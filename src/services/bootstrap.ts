@@ -14,6 +14,8 @@ import {
   getInteractionsEnabled,
   getPublicAccess,
   getStatus,
+  getTempLinkSettings,
+  type TempLinkSettings,
   setupGate,
 } from './config';
 import { bannedSession, optionalSession } from './session';
@@ -31,6 +33,7 @@ export interface Bootstrap {
   public_access: boolean;
   allow_registration: boolean;
   interactions_enabled: boolean;
+  temp_links: TempLinkSettings;
   user: {
     username: string;
     nickname: string | null;
@@ -102,6 +105,10 @@ export async function getBootstrap(env: Env, request: Request): Promise<Bootstra
     public_access: publicAccess,
     allow_registration: allowRegistration,
     interactions_enabled: interactionsEnabled,
+    temp_links:
+      status === 'INITIALIZED'
+        ? await getTempLinkSettings(env)
+        : { enabled: false, allow_permanent: false, max_hours: 0 },
     user: session
       ? {
           username: session.user.username,

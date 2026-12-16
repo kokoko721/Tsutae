@@ -757,6 +757,24 @@ export async function setDefaultReaders(
   await env.DB.batch(statements);
 }
 
+export async function insertShareLink(
+  env: Env,
+  link: { token_hash: string; article_id: string; created_by: number; expires_at: number | null }
+): Promise<void> {
+  await run(
+    env,
+    'INSERT INTO share_links (token_hash, article_id, created_by, expires_at, created_at) VALUES (?, ?, ?, ?, ?)',
+    link.token_hash, link.article_id, link.created_by, link.expires_at, nowSeconds()
+  );
+}
+
+export async function getShareLink(
+  env: Env,
+  tokenHash: string
+): Promise<{ article_id: string; expires_at: number | null } | null> {
+  return one(env, 'SELECT article_id, expires_at FROM share_links WHERE token_hash = ?', tokenHash);
+}
+
 export async function deleteArticleRecord(env: Env, id: string): Promise<void> {
   await run(env, 'DELETE FROM article_acl WHERE article_id = ?', id);
   await run(env, 'DELETE FROM article_level_acl WHERE article_id = ?', id);
@@ -768,6 +786,7 @@ export async function deleteArticleRecord(env: Env, id: string): Promise<void> {
     id
   );
   await run(env, 'DELETE FROM article_comments WHERE article_id = ?', id);
+  await run(env, 'DELETE FROM share_links WHERE article_id = ?', id);
   await run(env, 'DELETE FROM articles WHERE id = ?', id);
 }
 

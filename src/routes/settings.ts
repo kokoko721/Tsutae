@@ -21,6 +21,7 @@ import {
   getInteractionsEnabled,
   getPreferences,
   getPublicAccess,
+  getTempLinkSettings,
   setValue,
 } from '../services/config';
 import * as q from '../database/queries';
@@ -67,6 +68,9 @@ export async function getSettings(ctx: SettingsCtx): Promise<Response> {
       public_access: isAdmin ? await getPublicAccess(env) : false,
       allow_registration: isAdmin ? await getAllowRegistration(env) : false,
       interactions_enabled: isAdmin ? await getInteractionsEnabled(env) : false,
+      temp_links: isAdmin
+        ? await getTempLinkSettings(env)
+        : { enabled: false, allow_permanent: false, max_hours: 0 },
     },
     account: {
       username: user.username,
@@ -105,7 +109,7 @@ export async function patchSettings(ctx: SettingsCtx): Promise<Response> {
   // Validate everything first: a bad field must not leave earlier fields
   // already saved behind a 422.
   const writes: Array<[string, string]> = [];
-  const updated: Record<string, string | boolean> = {};
+  const updated: Record<string, string | boolean | number> = {};
   if (body.timezone !== undefined) {
     updated.timezone = validateTimezone(body.timezone);
     writes.push([CONFIG_KEYS.timezone, updated.timezone]);
@@ -138,6 +142,27 @@ export async function patchSettings(ctx: SettingsCtx): Promise<Response> {
     const interactions = validateBoolean(body.interactions_enabled, 'interactions_enabled');
     updated.interactions_enabled = interactions;
     writes.push([CONFIG_KEYS.interactionsEnabled, interactions ? '1' : '0']);
+  }
+  if (body.temp_links_enabled !== undefined) {
+    const enabled = validateBoolean(body.temp_links_enabled, 'temp_links_enabled');
+    updated.temp_links_enabled = enabled;
+    writes.push([CONFIG_KEYS.tempLinksEnabled, enabled ? '1' : '0']);
+  }
+  if (body.temp_links_allow_permanent !== undefined) {
+    const allow = validateBoolean(
+      body.temp_links_allow_permanent,
+      'temp_links_allow_permanent'
+    );
+    updated.temp_links_allow_permanent = allow;
+    writes.push([CONFIG_KEYS.tempLinksAllowPermanent, allow ? '1' : '0']);
+  }
+  if (body.temp_links_max_hours !== undefined) {
+    const hours = Number(body.temp_links_max_hours);
+    if (!Number.isInteger(hours) || hours < 1 || hours > 87600) {
+      throw errors.unprocessable('temp_links_max_hours must be 1..87600');
+    }
+    updated.temp_links_max_hours = hours;
+    writes.push([CONFIG_KEYS.tempLinksMaxHours, String(hours)]);
   }
   if (writes.length === 0) {
     throw errors.unprocessable(

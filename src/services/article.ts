@@ -62,6 +62,16 @@ export async function getArticleById(
   return row ? hydrate(env, row) : null;
 }
 
+/** A valid temporary share link reads its article regardless of the
+ *  article's own black/white lists — that is what the link is for. */
+export async function getArticleForShare(
+  env: Env,
+  id: string
+): Promise<ArticleWithContent | null> {
+  const row = await q.getArticleRecord(env, id);
+  return row ? hydrate(env, row) : null;
+}
+
 /** Administrator deletion: index row, list entries and the R2 body. */
 export async function deleteArticle(env: Env, id: string): Promise<boolean> {
   const row = await q.getArticleRecord(env, id);

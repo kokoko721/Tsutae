@@ -26,6 +26,9 @@ export const CONFIG_KEYS = {
   publicAccess: 'public_access',
   allowRegistration: 'allow_registration',
   interactionsEnabled: 'interactions_enabled',
+  tempLinksEnabled: 'temp_links_enabled',
+  tempLinksAllowPermanent: 'temp_links_allow_permanent',
+  tempLinksMaxHours: 'temp_links_max_hours',
   defaultReadersMode: 'default_readers_mode',
   initializedAt: 'initialized_at',
   setupGithubId: 'setup_github_id',
@@ -117,6 +120,29 @@ export async function getAllowRegistration(env: Env): Promise<boolean> {
 /** Site-wide article interactions (likes + comments). Default off. */
 export async function getInteractionsEnabled(env: Env): Promise<boolean> {
   return (await q.configGet(env, CONFIG_KEYS.interactionsEnabled)) === '1';
+}
+
+export interface TempLinkSettings {
+  enabled: boolean;
+  allow_permanent: boolean;
+  max_hours: number;
+}
+
+export const DEFAULT_TEMP_LINK_MAX_HOURS = 720; // 30 days
+
+/** Temporary share links. Default off; permanent links default off. */
+export async function getTempLinkSettings(env: Env): Promise<TempLinkSettings> {
+  const [enabled, permanent, maxRaw] = await Promise.all([
+    q.configGet(env, CONFIG_KEYS.tempLinksEnabled),
+    q.configGet(env, CONFIG_KEYS.tempLinksAllowPermanent),
+    q.configGet(env, CONFIG_KEYS.tempLinksMaxHours),
+  ]);
+  const max = Number.parseInt(maxRaw ?? '', 10);
+  return {
+    enabled: enabled === '1',
+    allow_permanent: permanent === '1',
+    max_hours: Number.isFinite(max) && max > 0 ? max : DEFAULT_TEMP_LINK_MAX_HOURS,
+  };
 }
 
 export const DEFAULT_LANGUAGE = 'zh-Hans';

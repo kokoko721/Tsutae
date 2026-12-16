@@ -44,7 +44,8 @@ Tsutae 是一个运行在 Cloudflare Workers 上的个人博客。文章是 Mark
 - 账号有昵称和用户层级：注册完成都是普通用户（没有花标）；管理员在「用户管理 → 用户层级」里可以新增自定义层级（自己起名字，图标颜色绿/蓝/红/粉可选），再到每个用户的详情里给用户设置层级。管理员是内置层级，金色花标，同时拥有管理权限。昵称可以在设置里点「编辑」修改，昵称可以重复。普通用户只能改自己的昵称，站点设置和管理功能只有管理员能用。
 - 设置里有「文章管理」：可以删除文章，也可以给每篇文章单独设谁可以看——用户白名单、用户黑名单、层级白名单、层级黑名单四选一。文章管理顶部还有「默认允许的读者」，没有单独设置的文章统一按它决定（跟随站点设置，或上面四种名单）。
 - 开启注册后设置里有「用户管理」：可以按 ID、用户名或昵称搜索用户，封锁（可选时长或永久）或彻底删除用户。被封锁的账号登录后只会看到锁屏提示和可用日期。
-- 文章互动开启后，登录用户可以点赞、发表评论（评论显示昵称与身份花标，作者和管理员可删除）；评论区默认显示 3 条、展开后滚动加载全部，评论本身也可以被点赞和回复，回复里再回复时正文前带灰色的「回复 @GitHub用户名」。每篇文章还可以在「文章管理」里单独关闭评论区。点赞与评论都存在 Cloudflare D1 里，由 Worker 提供接口，不依赖外部服务。
+- 管理员在「设置 → 临时链接」开启后，文章下方出现转发图标：选有效期生成临时链接，持链接者只能看被分享的那一篇（顶部闹钟倒计时，无互动功能），到期失效；管理员可决定是否开放永久有效与最长有效时间。
+- 文章互动开启后，登录用户可以点赞、发表评论（评论显示昵称与身份花标，作者和管理员可删除）；评论默认收起、点评论图标展开，发表框与评论列表分开，评论在固定高度区域内滚动加载，评论本身也可以被点赞和回复，回复里再回复时正文前带灰色的「回复 @GitHub用户名」。每篇文章还可以在「文章管理」里单独关闭评论区。点赞与评论都存在 Cloudflare D1 里，由 Worker 提供接口，不依赖外部服务。
 - 发表文章不用网站 Cookie，只需要用 TOTP 密钥生成当前 6 位动态码。设置里可以轮换发布密钥，二维码是圆润风格的。
 - Markdown 原文保存在私有 R2 中，文章索引、账号、评论和站点状态保存在 D1；全部功能只用 Cloudflare Workers 与 Cloudflare 的服务实现。
 - 站点标题可以在设置里改。每个账号都能在设置里选只对自己生效的主题和时区（也可以跟随站点）；管理员另外能设站点默认主题和时区。设置改完立即生效，没有保存按钮。设置里有「语言」，可选简体中文、繁体中文、日语、韩语、英语、西班牙语，只对自己生效（管理员另能设站点语言）；没手动选过且浏览器语言与站点不同时，顶部会出现语言横幅。设置里还有「评论足迹」，能看到自己发过的评论，点击跳转到对应文章。打开网站时归档侧栏默认关闭，需要时点左上角展开。
@@ -108,7 +109,7 @@ TOTP 密钥等同于发表权限。请放进密码管理器里，不要提交到
 2. 点 **Create Database**，名字填 `tsutae-db`，然后创建。
 3. 复制数据库的 **Database ID**，稍后要填进配置。
 4. 打开这个数据库的 **Console**（SQL 编辑器）。
-5. 回到 GitHub，打开 Fork 里的 `migrations/` 目录，把 `0001` 到 `0009` 九个迁移文件按编号顺序，逐个复制全部内容粘贴到 Console 并执行。
+5. 回到 GitHub，打开 Fork 里的 `migrations/` 目录，把 `0001` 到 `0010` 十个迁移文件按编号顺序，逐个复制全部内容粘贴到 Console 并执行。
 
 这一步会建好站点需要的全部表。只在第一次部署时做；以后如果项目新增迁移文件，再按编号执行新增的那一份。
 
@@ -268,7 +269,7 @@ It can be just for you, or you can turn on "Access without signing in" and let a
   <img src="docs/images/mobile.png" alt="Mobile interface" width="390">
 </p>
 
-Comments, replies, and likes (comments carry nicknames and level seals):
+Comments, replies, and likes (comments carry nicknames and level seals; tap the comment icon to open them, scrolling in their own region):
 
 ![Comments and likes](docs/images/interactions.png)
 
@@ -294,7 +295,8 @@ User management (search, level seals, blocking, and deletion):
 - Accounts have nicknames and user levels: everyone who registers starts as a regular user (no seal); the administrator can add custom levels under "User management → User levels" (choose the name, and the seal color from green/blue/red/pink), then assign a level from each user's detail page. The administrator is a built-in level with a gold seal and full admin permissions. Nicknames can be changed by tapping "Edit" in Settings, and nicknames may repeat. Regular users can only change their own nickname; site settings and management features are administrator-only.
 - Settings has "Post management": delete posts, and choose who can see each post individually — user allowlist, user blocklist, level allowlist, or level blocklist. At the top of post management is "Default allowed readers", which decides for posts without their own setting (follow the site settings, or one of the four lists above).
 - Once registration is on, Settings has "User management": search users by ID, username, or nickname, block them (for a chosen duration or permanently), or delete them entirely. A blocked account that signs in only sees a lock screen with the date it becomes available again.
-- With post interactions on, signed-in users can like and comment (comments show nicknames and level seals; the author and the administrator can delete them); the comment section shows 3 comments by default and loads the rest as you scroll after expanding, and comments themselves can be liked and replied to — a reply to a reply is prefixed with a gray "Reply to @GitHubUsername". Each post's comment section can also be turned off individually in "Post management". Likes and comments live in Cloudflare D1 and are served by the Worker, with no external services involved.
+- Once the administrator enables "Settings → Temporary Links", a share icon appears under each post: pick a lifetime to mint a temporary link; whoever holds it sees only that post (alarm-clock countdown at the top, no interactions) until it expires. The administrator decides whether permanent links are allowed and the maximum lifetime.
+- With post interactions on, signed-in users can like and comment (comments show nicknames and level seals; the author and the administrator can delete them); comments are folded until you tap the comment icon, the composer stays separate, and comments scroll and load inside a fixed-height region, and comments themselves can be liked and replied to — a reply to a reply is prefixed with a gray "Reply to @GitHubUsername". Each post's comment section can also be turned off individually in "Post management". Likes and comments live in Cloudflare D1 and are served by the Worker, with no external services involved.
 - Publishing a post needs no site cookie, just the current 6-digit code generated from your TOTP secret. The publishing secret can be rotated in Settings, and the QR code has a rounded style.
 - Markdown source is stored in a private R2 bucket; the post index, accounts, comments, and site state live in D1. Everything is built only on Cloudflare Workers and Cloudflare services.
 - The site title can be changed in Settings. Every account can pick a theme and timezone that apply only to itself (or follow the site); the administrator additionally sets the site-wide default theme and timezone. Settings take effect immediately — there is no save button. Settings has "Language" — Simplified Chinese, Traditional Chinese, Japanese, Korean, English or Spanish, applying only to your account (the administrator also sets the site language); if you have never chosen and your browser language differs from the site language, a language banner appears at the top. Settings also has "Comment history", where you can see comments you have posted and tap through to the post. The archive sidebar starts closed when the site opens; tap the top-left corner to expand it.
@@ -358,7 +360,7 @@ Sign in to Cloudflare and create the three resources with the names below. Keepi
 2. Click **Create Database**, name it `tsutae-db`, and create it.
 3. Copy the **Database ID**; you will put it in the configuration shortly.
 4. Open the database's **Console** (SQL editor).
-5. Go back to GitHub, open the `migrations/` directory in your fork, and paste the full contents of the nine migration files `0001` through `0009` into the Console in order, running each one.
+5. Go back to GitHub, open the `migrations/` directory in your fork, and paste the full contents of the ten migration files `0001` through `0010` into the Console in order, running each one.
 
 This creates all the tables the site needs. Only do it on first deployment; if the project adds migration files later, run just the new one by number.
 
