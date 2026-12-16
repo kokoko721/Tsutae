@@ -7,11 +7,11 @@
 <meta name="referrer" content="no-referrer">
 <meta name="theme-color" media="(prefers-color-scheme: light)" content="#ffffff">
 <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#000000">
-<title>InfoToday</title>
-<link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
-<link rel="stylesheet" href="/vendor/hljs-github.css" id="hljs-light">
-<link rel="stylesheet" href="/vendor/hljs-github-dark.css" id="hljs-dark" disabled>
-<link rel="stylesheet" href="/css/style.css">
+<title>Tsutae</title>
+<link rel="icon" href="/assets/favicon.svg?v=20261216c" type="image/svg+xml">
+<link rel="stylesheet" href="/vendor/hljs-github.css?v=20261216c" id="hljs-light">
+<link rel="stylesheet" href="/vendor/hljs-github-dark.css?v=20261216c" id="hljs-dark" disabled>
+<link rel="stylesheet" href="/css/style.css?v=20261216c">
 </head>
 <body>
 <noscript><p class="noscript">该站点需要启用 JavaScript 才能阅读。</p></noscript>
@@ -21,7 +21,7 @@
      all there is. -->
 <div id="view-boot" role="status" aria-label="正在加载">
   <div class="boot-stack">
-    <!--infotoday-boot-avatar-->
+    <!--tsutae-boot-avatar-->
     <div class="boot-dots" aria-hidden="true"><span></span><span></span><span></span></div>
   </div>
 </div>
@@ -34,7 +34,9 @@
 <section id="view-login" class="center-stage" hidden>
   <div class="login-card">
     <svg class="login-lock" width="46" height="46" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 10.5V8a5 5 0 0 1 10 0v2.5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/><rect x="4.5" y="10.5" width="15" height="10" rx="2.5" fill="currentColor"/></svg>
-    <a class="btn primary" href="/auth/github/start">使用 GitHub 登录</a>
+    <p id="login-message" class="login-message">此站点不允许访客查看，请登录</p>
+    <a class="btn primary" id="btn-github-login" href="/auth/github/start">使用 GitHub 登录</a>
+    <button class="btn" id="btn-banned-signout" type="button" hidden>退出登录</button>
     <p id="login-denied" class="error-text" hidden></p>
   </div>
 </section>
@@ -43,7 +45,7 @@
 <section id="view-setup" class="wizard" hidden>
   <div class="wizard-card">
     <header class="wizard-head">
-      <h1>初始化 InfoToday</h1>
+      <h1>初始化 Tsutae</h1>
       <p class="muted">该流程只会执行一次，完成后无法重新初始化。</p>
       <ol id="wizard-rail" class="wizard-rail">
         <li data-step="0">验证</li>
@@ -81,7 +83,7 @@
     <!-- step 2 totp secret -->
     <div class="wizard-panel" data-panel="2" hidden>
       <h2>生成上传用 TOTP 密钥</h2>
-      <p class="muted">该密钥用于 AI Agent（如 Muse）调用上传接口，与你验证器中的码同源。</p>
+      <p class="muted">该密钥用于通过发布接口发表文章，与你验证器中的码同源。</p>
       <div class="totp-grid">
         <div id="qr-box" class="qr-box" aria-label="TOTP 二维码"></div>
         <div class="totp-data">
@@ -94,7 +96,7 @@
           <button class="btn small ghost" id="btn-regen-totp" type="button">重新生成</button>
         </div>
       </div>
-      <p class="warn">请妥善保存此密钥，并将其提供给需要上传内容的 AI Agent。二维码与密钥均在本机生成，不会发送到任何第三方服务。</p>
+      <p class="warn">请妥善保存此密钥，不要把它分享给任何人。二维码与密钥均在本机生成，不会发送到任何第三方服务。</p>
       <button class="btn primary" id="btn-next-2" type="button">下一步</button>
     </div>
 
@@ -138,11 +140,12 @@
 
   <div class="layout collapsed" id="layout">
     <aside class="sidebar" id="archive" aria-label="时间归档">
-      <div class="sidebar-head"><a class="sidebar-title" href="#/">InfoToday</a></div>
+      <div class="sidebar-head"><a class="sidebar-title" href="#/">Tsutae</a></div>
       <div class="sidebar-scroll" id="archive-tree">
         
       </div>
       <div class="sidebar-footer">
+        <a class="github-login-btn" id="btn-login" href="/auth/github/start" hidden><svg width="18" height="18" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27s1.36.09 2 .27c1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.01 8.01 0 0 0 16 8c0-4.42-3.58-8-8-8Z"/></svg><span>GitHub 登录</span></a>
         <button class="settings-btn" id="btn-settings" aria-label="设置" title="设置"><svg width="25" height="25" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" aria-hidden="true"><path d="M9.87 5.12 L10.85 4.89 L10.99 2.86 L13.01 2.86 L13.15 4.89 L14.13 5.12 L15.36 5.63 L16.22 6.16 L17.75 4.82 L19.18 6.25 L17.84 7.78 L18.37 8.64 L18.88 9.87 L19.11 10.85 L21.14 10.99 L21.14 13.01 L19.11 13.15 L18.88 14.13 L18.37 15.36 L17.84 16.22 L19.18 17.75 L17.75 19.18 L16.22 17.84 L15.36 18.37 L14.13 18.88 L13.15 19.11 L13.01 21.14 L10.99 21.14 L10.85 19.11 L9.87 18.88 L8.64 18.37 L7.78 17.84 L6.25 19.18 L4.82 17.75 L6.16 16.22 L5.63 15.36 L5.12 14.13 L4.89 13.15 L2.86 13.01 L2.86 10.99 L4.89 10.85 L5.12 9.87 L5.63 8.64 L6.16 7.78 L4.82 6.25 L6.25 4.82 L7.78 6.16 L8.64 5.63 Z"/><circle cx="12" cy="12" r="3.1"/></svg></button>
       </div>
     </aside>
@@ -158,6 +161,25 @@
           <span id="article-tz" class="muted"></span>
         </div>
         <div id="article-body" class="markdown-body"></div>
+        <div id="interaction-bar" hidden>
+          <button class="interaction-btn" id="btn-comment" type="button" aria-label="评论"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"/></svg><span id="comment-count"></span></button>
+          <button class="interaction-btn like-btn" id="btn-like" type="button" aria-label="点赞" aria-pressed="false"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path class="heart-shape" d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"/></svg><span id="like-count"></span></button>
+        </div>
+        <section id="comment-section" hidden>
+          <div id="comment-composer" hidden>
+            <img id="composer-avatar" alt="" width="36" height="36">
+            <div class="composer-main">
+              <textarea id="comment-input" rows="1" maxlength="1000" placeholder="发表评论…"></textarea>
+              <div class="composer-actions">
+                <button class="btn primary small" id="btn-post-comment" type="button" disabled>发布</button>
+              </div>
+            </div>
+          </div>
+          <p id="comment-login-hint" hidden>登录后可以参与讨论。<a href="/auth/github/start">GitHub 登录</a></p>
+          <p id="comment-closed-hint" hidden>这篇文章的评论区已关闭。</p>
+          <div id="comment-list"></div>
+          <button class="expand-comments" id="btn-expand-comments" type="button" hidden></button>
+        </section>
         <nav class="pager">
           <button class="btn" id="btn-older" type="button">更早一篇</button>
           <button class="btn ghost" id="btn-latest" type="button" hidden>最新文章</button>
@@ -172,19 +194,35 @@
 <div id="modal-settings" class="modal" hidden role="dialog" aria-modal="true" aria-labelledby="settings-title">
   <div class="modal-card">
     <header class="modal-head">
+      <button class="modal-back" id="btn-settings-back" type="button" hidden><svg width="10" height="17" viewBox="0 0 10 17" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8.5 1.5 2 8.5l6.5 7"/></svg><span id="settings-back-label">设置</span></button>
       <h1 id="settings-title">设置</h1>
       <button class="icon-btn" id="btn-close-settings" aria-label="关闭"><svg width="13" height="13" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M2 2l10 10M12 2L2 12"/></svg></button>
     </header>
 
     <div class="modal-body">
+     <div class="settings-panel" id="panel-home">
       <section class="setting-block">
         <div class="account-row">
-          <img id="set-avatar" alt="" width="52" height="52">
-          <div id="set-username" class="strong"></div>
+          <img id="set-avatar" alt="" width="56" height="56">
+          <div class="account-id">
+            <div class="account-name-line" id="account-name-line">
+              <span id="set-nickname" class="account-nickname"></span>
+              <span id="set-role-badge" class="role-badge" hidden><svg class="role-seal" width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 1.6l2.4 1.9 3-.6 1.2 2.8 2.8 1.2-.6 3 1.9 2.4-1.9 2.4.6 3-2.8 1.2-1.2 2.8-3-.6-2.4 1.9-2.4-1.9-3 .6-1.2-2.8-2.8-1.2.6-3L1.3 12l1.9-2.4-.6-3 2.8-1.2 1.2-2.8 3 .6z" fill="currentColor"/><path d="M8.6 12.4l2.3 2.3 4.5-4.9" fill="none" stroke="#fff" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"/></svg><span id="set-role-label"></span></span>
+            </div>
+            <form id="nickname-form" hidden>
+              <input id="set-nickname-input" type="text" maxlength="30" autocomplete="off" enterkeyhint="done" aria-label="昵称">
+            </form>
+            <div id="set-username" class="account-username"></div>
+          </div>
+          <div class="account-actions">
+            <button class="text-btn" id="btn-edit-nickname" type="button">编辑</button>
+            <button class="text-btn" id="btn-save-nickname" type="button" hidden>保存</button>
+            <button class="text-btn muted" id="btn-cancel-nickname" type="button" hidden>取消</button>
+          </div>
         </div>
       </section>
 
-      <section class="setting-block rows">
+      <section class="setting-block rows" id="site-settings-block">
         <div class="setting-row">
           <label for="set-title">标题</label>
           <input id="set-title" type="text" maxlength="80" autocomplete="off" enterkeyhint="done">
@@ -201,10 +239,27 @@
             <option value="dark">深色模式</option>
           </select>
         </div>
+        <div class="setting-row">
+          <label for="set-public-access">访问无需登录</label>
+          <button class="switch" id="set-public-access" type="button" role="switch" aria-checked="false" aria-label="访问无需登录"><span class="switch-thumb"></span></button>
+        </div>
+        <div class="setting-row">
+          <label for="set-allow-registration">允许注册</label>
+          <button class="switch" id="set-allow-registration" type="button" role="switch" aria-checked="false" aria-label="允许注册"><span class="switch-thumb"></span></button>
+        </div>
+        <div class="setting-row">
+          <label for="set-interactions">文章互动</label>
+          <button class="switch" id="set-interactions" type="button" role="switch" aria-checked="false" aria-label="文章互动"><span class="switch-thumb"></span></button>
+        </div>
       </section>
 
-      <section class="setting-block">
-        <h2>上传密钥</h2>
+      <section class="setting-block rows" id="admin-section">
+        <button class="nav-row" id="row-article-management" type="button"><span>文章管理</span><svg class="row-chevron" width="8" height="14" viewBox="0 0 8 14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M1.5 1.5 6.5 7l-5 5.5"/></svg></button>
+        <button class="nav-row" id="row-user-management" type="button" hidden><span>用户管理</span><svg class="row-chevron" width="8" height="14" viewBox="0 0 8 14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M1.5 1.5 6.5 7l-5 5.5"/></svg></button>
+      </section>
+
+      <section class="setting-block" id="publish-key-block">
+        <h2>发布密钥</h2>
         <div id="rotate-idle">
           <button class="btn" id="btn-rotate-totp" type="button">重新生成 TOTP 密钥</button>
         </div>
@@ -237,15 +292,161 @@
         <button class="btn" id="btn-signout" type="button">退出登录</button>
         <button class="btn ghost danger-text" id="btn-signout-all" type="button">注销所有设备</button>
       </div>
+     </div>
+
+     <!-- article management -->
+     <div class="settings-panel" id="panel-articles" hidden>
+      <div class="search-field">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.8-3.8"/></svg>
+        <input id="article-search" type="search" placeholder="搜索文章" autocomplete="off">
+      </div>
+      <section class="setting-block rows list-block" id="article-list"></section>
+      <p class="panel-empty" id="article-list-empty" hidden>还没有文章。</p>
+     </div>
+
+     <!-- one article: visibility + delete -->
+     <div class="settings-panel" id="panel-article" hidden>
+      <section class="setting-block">
+        <div class="detail-title" id="article-detail-title"></div>
+        <div class="detail-meta" id="article-detail-meta"></div>
+      </section>
+      <h2 class="panel-heading">谁可以看</h2>
+      <section class="setting-block rows" id="visibility-options">
+        <button class="check-row" type="button" data-visibility="default"><span class="check-main">跟随站点设置</span><span class="check-mark"><svg class="row-check" width="17" height="13" viewBox="0 0 17 13" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M1.5 7 6 11.5 15.5 1.5"/></svg></span></button>
+        <button class="check-row" type="button" data-visibility="whitelist"><span class="check-main">白名单</span><span class="check-mark"><svg class="row-check" width="17" height="13" viewBox="0 0 17 13" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M1.5 7 6 11.5 15.5 1.5"/></svg></span></button>
+        <button class="check-row" type="button" data-visibility="blacklist"><span class="check-main">黑名单</span><span class="check-mark"><svg class="row-check" width="17" height="13" viewBox="0 0 17 13" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M1.5 7 6 11.5 15.5 1.5"/></svg></span></button>
+      </section>
+      <p class="panel-hint" id="visibility-hint"></p>
+      <div class="search-field" id="acl-search-row" hidden>
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.8-3.8"/></svg>
+        <input id="acl-user-search" type="search" placeholder="搜索 ID、用户名或昵称" autocomplete="off">
+      </div>
+      <section class="setting-block rows list-block" id="acl-user-list" hidden></section>
+      <h2 class="panel-heading">评论区</h2>
+      <section class="setting-block rows">
+        <div class="setting-row">
+          <label for="article-comments-switch">允许评论</label>
+          <button class="switch" id="article-comments-switch" type="button" role="switch" aria-checked="true" aria-label="允许评论"><span class="switch-thumb"></span></button>
+        </div>
+      </section>
+      <p class="panel-hint">关闭后这篇文章不显示评论，也不能发表新评论；点赞不受影响。需要先在设置里开启「文章互动」。</p>
+      <section class="setting-block rows">
+        <button class="danger-row" id="btn-delete-article" type="button">删除文章</button>
+        <div class="confirm-box" id="delete-article-confirm" hidden>
+          <p>删除后文章和它的黑白名单都会消失，无法恢复。</p>
+          <div class="confirm-actions">
+            <button class="btn" id="btn-cancel-delete-article" type="button">取消</button>
+            <button class="btn danger-fill" id="btn-confirm-delete-article" type="button">删除</button>
+          </div>
+        </div>
+      </section>
+     </div>
+
+     <!-- user management -->
+     <div class="settings-panel" id="panel-users" hidden>
+      <section class="setting-block rows">
+        <button class="nav-row" id="row-level-management" type="button">
+          <span class="nav-row-label">用户层级</span><svg class="row-chevron" width="8" height="14" viewBox="0 0 8 14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M1.5 1.5 6.5 7l-5 5.5"/></svg>
+        </button>
+      </section>
+      <div class="search-field">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.8-3.8"/></svg>
+        <input id="user-search" type="search" placeholder="搜索 ID、用户名或昵称" autocomplete="off">
+      </div>
+      <section class="setting-block rows list-block" id="user-list"></section>
+      <p class="panel-empty" id="user-list-empty" hidden>没有找到用户。</p>
+     </div>
+
+     <!-- one user: ban + delete -->
+     <div class="settings-panel" id="panel-user" hidden>
+      <section class="setting-block">
+        <div class="account-row">
+          <img id="user-detail-avatar" alt="" width="56" height="56">
+          <div class="account-id">
+            <div class="account-name-line">
+              <span id="user-detail-nickname" class="account-nickname"></span>
+              <span id="user-detail-badge" class="role-badge" hidden></span>
+            </div>
+            <div id="user-detail-username" class="account-username"></div>
+          </div>
+        </div>
+      </section>
+      <section class="setting-block rows">
+        <div class="info-row"><span>ID</span><span id="user-detail-id" class="info-value"></span></div>
+        <div class="info-row"><span>GitHub ID</span><span id="user-detail-github-id" class="info-value"></span></div>
+        <div class="info-row"><span>层级</span><span id="user-detail-role" class="info-value"></span></div>
+        <div class="info-row"><span>状态</span><span id="user-detail-status" class="info-value"></span></div>
+      </section>
+      <h2 class="panel-heading">设置层级</h2>
+      <section class="setting-block rows" id="level-options"></section>
+      <p class="panel-hint" id="level-options-hint">注册的用户默认是普通用户。自定义层级在「用户管理 → 用户层级」里新增；设为管理员会同时给予管理员权限。</p>
+      <h2 class="panel-heading">封锁</h2>
+      <section class="setting-block rows" id="ban-options">
+        <button class="check-row" type="button" data-ban-days="1"><span class="check-main">封锁 1 天</span></button>
+        <button class="check-row" type="button" data-ban-days="7"><span class="check-main">封锁 7 天</span></button>
+        <button class="check-row" type="button" data-ban-days="30"><span class="check-main">封锁 30 天</span></button>
+        <button class="check-row danger-text" type="button" data-ban-days="permanent"><span class="check-main">永久封锁</span></button>
+        <button class="check-row" id="btn-unban-user" type="button" hidden><span class="check-main">解除封锁</span></button>
+      </section>
+      <p class="panel-hint">封锁立即生效，封锁期间该账号无法使用，登录后只会看到封锁提示。</p>
+      <section class="setting-block rows">
+        <button class="danger-row" id="btn-delete-user" type="button">彻底删除用户</button>
+        <div class="confirm-box" id="delete-user-confirm" hidden>
+          <p>删除后该账号、它的登录状态和黑白名单记录都会消失，无法恢复。</p>
+          <div class="confirm-actions">
+            <button class="btn" id="btn-cancel-delete-user" type="button">取消</button>
+            <button class="btn danger-fill" id="btn-confirm-delete-user" type="button">删除</button>
+          </div>
+        </div>
+      </section>
+     </div>
+
+     <!-- user levels -->
+     <div class="settings-panel" id="panel-levels" hidden>
+      <section class="setting-block rows list-block" id="level-list"></section>
+      <p class="panel-empty" id="level-list-empty" hidden>还没有自定义层级。普通用户没有图标，管理员是金色图标。</p>
+      <section class="setting-block rows">
+        <button class="nav-row" id="btn-new-level" type="button">
+          <span class="nav-row-label">新增层级</span>
+        </button>
+      </section>
+     </div>
+
+     <!-- one level: name + seal colour -->
+     <div class="settings-panel" id="panel-level" hidden>
+      <h2 class="panel-heading">层级名字</h2>
+      <section class="setting-block rows plain-block">
+        <input class="level-name-input" id="level-name-input" type="text" maxlength="12" placeholder="例如：赞助用户" autocomplete="off">
+      </section>
+      <h2 class="panel-heading">图标颜色</h2>
+      <section class="setting-block">
+        <div class="level-colors" id="level-colors"></div>
+      </section>
+      <section class="setting-block rows">
+        <button class="nav-row" id="btn-save-level" type="button">
+          <span class="nav-row-label">保存</span>
+        </button>
+      </section>
+      <section class="setting-block rows" id="level-delete-block" hidden>
+        <button class="danger-row" id="btn-delete-level" type="button">删除层级</button>
+        <div class="confirm-box" id="delete-level-confirm" hidden>
+          <p>删除后，这个层级的用户会变回普通用户。</p>
+          <div class="confirm-actions">
+            <button class="btn" id="btn-cancel-delete-level" type="button">取消</button>
+            <button class="btn danger-fill" id="btn-confirm-delete-level" type="button">删除</button>
+          </div>
+        </div>
+      </section>
+     </div>
     </div>
   </div>
 </div>
 
 <!-- vendored browser libraries (all served from this origin, no CDN) -->
-<script src="/vendor/marked.min.js"></script>
-<script src="/vendor/purify.min.js"></script>
-<script src="/vendor/highlight.min.js"></script>
-<script src="/vendor/qrcode-generator.js"></script>
-<script type="module" src="/js/app.js"></script>
+<script src="/vendor/marked.min.js?v=20261216c"></script>
+<script src="/vendor/purify.min.js?v=20261216c"></script>
+<script src="/vendor/highlight.min.js?v=20261216c"></script>
+<script src="/vendor/qrcode-generator.js?v=20261216c"></script>
+<script type="module" src="/js/app.js?v=20261216c"></script>
 </body>
 </html>

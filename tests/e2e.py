@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-InfoToday end-to-end acceptance suite (spec section 15).
+Tsutae end-to-end acceptance suite (spec section 15).
 
 It runs the real Worker under `wrangler dev --local` against real D1 + R2 + KV
 bindings. Nothing is mocked inside the application: the only out-of-band step is
@@ -33,7 +33,7 @@ import urllib.request
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 PORT = int(os.environ.get("PORT", "8787"))
 BASE = f"http://127.0.0.1:{PORT}"
-DB = "infotoday-db"
+DB = "tsutae-db"
 WRANGLER = ["node", os.path.join(ROOT, "node_modules/wrangler/bin/wrangler.js")]
 
 GREEN, RED, BOLD, DIM, OFF = "\033[32m", "\033[31m", "\033[1m", "\033[2m", "\033[0m"
@@ -179,7 +179,7 @@ def stop_dev(proc: subprocess.Popen) -> None:
 
 
 # ---------------------------------------------------------------------------
-# HTTP with two cookie jars (owner session vs anonymous agent)
+# HTTP with two cookie jars (owner session vs anonymous publisher)
 # ---------------------------------------------------------------------------
 class Jar(dict):
     def header(self) -> str:
@@ -341,7 +341,7 @@ def run_none(secret_box: dict) -> None:
     section("wizard: unlock (no password configured)")
     code, data, _ = http("POST", "/api/setup/unlock", body={}, jar_name="owner")
     check(code == 200, "unlock accepted directly", f"{code} {msg_of(data)}")
-    check("infotoday_setup" in jar("owner"), "server-issued setup cookie present")
+    check("tsutae_setup" in jar("owner"), "server-issued setup cookie present")
     code, data, _ = http("GET", "/api/setup/status", jar_name="owner")
     check(data.get("status") == "INITIALIZING", "state advanced to INITIALIZING", str(data.get("status")))
     check(data.get("hasSetupSession") is True, "wizard session recognised")
@@ -429,7 +429,7 @@ def run_none(secret_box: dict) -> None:
     code, data, _ = http("POST", "/api/setup/complete",
                          body={"timezone": "Asia/Shanghai", "theme": "system"}, jar_name="owner")
     check(code == 200, "completion succeeds", f"{code} {msg_of(data)}")
-    check("infotoday_session" in jar("owner"), "completion created a real session cookie")
+    check("tsutae_session" in jar("owner"), "completion created a real session cookie")
 
     code, data, _ = http("GET", "/api/bootstrap", jar_name="owner")
     check(data.get("initialized") is True, "state is INITIALIZED")
@@ -463,7 +463,7 @@ def run_none(secret_box: dict) -> None:
     code, data, _ = http("GET", "/api/setup/status", jar_name="owner")
     check(code == 403 or data.get("status") == "INITIALIZED", "status endpoint is read-only afterwards", str(code))
 
-    section("Muse upload API")
+    section("Publishing API")
     title = "今日全球 AI 行业动态"
     code, data, hdr = http("POST", "/api/upload", raw=json.dumps({"title": title, "content": MARKDOWN}).encode(),
                            headers={"X-TOTP-Code": totp(secret, alloc.next())}, jar_name=None)
@@ -474,7 +474,7 @@ def run_none(secret_box: dict) -> None:
     check(bool(aid), "article_id returned", str(aid))
     created = data.get("created_at")
     check(isinstance(created, int) and abs(created - time.time()) < 120, "created_at is unix seconds (UTC)")
-    check("r2" not in json.dumps(data).lower() and "object_key" not in data, "no storage internals exposed to the agent")
+    check("r2" not in json.dumps(data).lower() and "object_key" not in data, "no storage internals exposed to the publisher")
 
     code, data, _ = http("POST", "/api/upload", raw=json.dumps({"title": title, "content": MARKDOWN}).encode(),
                          headers={"X-TOTP-Code": totp(secret, alloc.last)}, jar_name=None)
@@ -639,7 +639,7 @@ def run_none(secret_box: dict) -> None:
 
     section("front end and headers")
     code, text, hdr = http("GET", "/", jar_name=None)
-    check(code == 200 and "InfoToday" in str(text), "GET / serves the reader shell", str(code))
+    check(code == 200 and "Tsutae" in str(text), "GET / serves the reader shell", str(code))
     check('id="view-app"' in str(text) and 'id="wizard-rail"' in str(text), "both views present")
     check("cdn.jsdelivr.net" not in str(text) and "unpkg.com" not in str(text),
           "no third-party CDN dependency in the page")
@@ -699,7 +699,7 @@ def run_password() -> None:
 
     code, data, _ = http("POST", "/api/setup/unlock", body={"password": "correct horse battery staple"}, jar_name="owner")
     check(code == 200, "correct password opens the wizard", f"{code} {msg_of(data)}")
-    check("infotoday_setup" in jar("owner"), "wizard session issued after the password gate")
+    check("tsutae_setup" in jar("owner"), "wizard session issued after the password gate")
     code, data, _ = http("GET", "/api/setup/status", jar_name="owner")
     check(data.get("status") == "INITIALIZING", "state moved to INITIALIZING", str(data.get("status")))
     check(jget(data, "steps.githubBound") is False, "nothing was bound by the password alone")
@@ -776,7 +776,7 @@ def main() -> int:
     parser.add_argument("--mode", choices=["none", "password"], default="none")
     args = parser.parse_args()
 
-    print(f"{BOLD}InfoToday e2e — mode={args.mode} — {BASE}{OFF}")
+    print(f"{BOLD}Tsutae e2e — mode={args.mode} — {BASE}{OFF}")
     secret_box: dict = {}
     wipe_state()
     proc = start_dev()

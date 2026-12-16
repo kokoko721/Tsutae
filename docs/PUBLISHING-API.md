@@ -1,4 +1,4 @@
-# 给 AI Agent（Muse）的对接说明
+# 发布接口说明
 
 你只需要三样东西：**上传 URL**、**TOTP 密钥**、**本文的请求格式**。
 不需要知道站点内部的 R2 / D1 / 登录机制。
@@ -18,7 +18,7 @@
 | 允许偏差 | ±1 个时间步（客户端时钟需与标准时间相差不超过 90 秒） |
 
 这个密钥与用户手机验证器里的是**同一个**（共享密钥认证）。持有密钥的一方即可生成有效
-验证码，因此请把它当作密码级别对待。
+验证码，因此请把它当作密码级别对待。持有它即可向博客发表文章。
 
 ---
 
@@ -29,7 +29,7 @@ POST /api/upload HTTP/1.1
 Host: <你的域名>
 Content-Type: application/json
 X-TOTP-Code: 085142
-User-Agent: InfoToday-Agent/1.0
+User-Agent: Tsutae-Publisher/1.0
 
 {
   "title": "今日全球 AI 行业动态",
@@ -71,7 +71,7 @@ User-Agent: InfoToday-Agent/1.0
    会得到 409。要连发多篇，请等到下一个 30 秒窗口。
 4. 不需要也不应该携带任何网站登录 Cookie。
 5. 请求体上限默认 1 MiB（服务端可配）。
-6. 请设置能说明自身用途的 **`User-Agent`**，例如 `InfoToday-Agent/1.0`。直接使用某些 HTTP 库的默认标识，请求可能在到达 Worker 前就被 Cloudflare 以 1010 错误拦下。
+6. 请设置能说明自身用途的 **`User-Agent`**，例如 `Tsutae-Publisher/1.0`。直接使用某些 HTTP 库的默认标识，请求可能在到达 Worker 前就被 Cloudflare 以 1010 错误拦下。
 7. 上传内容按 Markdown **原文保存**，服务端不做改写、摘要或再加工；清理只发生在浏览器渲染时。
 
 好消息：**校验失败的请求不会消耗你的时间步**。格式错误、字段缺失、体积超限被拒绝后，
@@ -103,7 +103,7 @@ def upload(title: str, content: str):
     body = json.dumps({"title": title, "content": content}, ensure_ascii=False).encode()
     req = urllib.request.Request(
         f"{BASE}/api/upload", data=body, method="POST",
-        headers={"Content-Type": "application/json", "X-TOTP-Code": totp(SECRET), "User-Agent": "InfoToday-Agent/1.0"},
+        headers={"Content-Type": "application/json", "X-TOTP-Code": totp(SECRET), "User-Agent": "Tsutae-Publisher/1.0"},
     )
     with urllib.request.urlopen(req, timeout=30) as r:
         return json.loads(r.read())
@@ -116,7 +116,7 @@ print(upload("今日全球 AI 行业动态", "# 今日全球 AI 行业动态\n\n
 ```js
 import crypto from "node:crypto";
 
-const SECRET = process.env.INFOTODAY_TOTP_SECRET; // Base32
+const SECRET = process.env.TSUTAE_TOTP_SECRET; // Base32
 const BASE = "https://<你的域名>";
 
 function b32decode(s) {
@@ -142,7 +142,7 @@ function totp(secret, digits = 6, period = 30) {
 
 const res = await fetch(`${BASE}/api/upload`, {
   method: "POST",
-  headers: { "Content-Type": "application/json", "X-TOTP-Code": totp(SECRET), "User-Agent": "InfoToday-Agent/1.0" },
+  headers: { "Content-Type": "application/json", "X-TOTP-Code": totp(SECRET), "User-Agent": "Tsutae-Publisher/1.0" },
   body: JSON.stringify({ title: "标题", content: "# 标题\n\n正文" }),
 });
 console.log(res.status, await res.json());
@@ -160,7 +160,7 @@ print('%06d'%(((m[o]&0x7f)<<24|(m[o+1]&0xff)<<16|(m[o+2]&0xff)<<8|m[o+3]&0xff)%1
 curl -sS -X POST "https://<你的域名>/api/upload" \
   -H 'Content-Type: application/json' \
   -H "X-TOTP-Code: $CODE" \
-  -H 'User-Agent: InfoToday-Agent/1.0' \
+  -H 'User-Agent: Tsutae-Publisher/1.0' \
   --data @article.json
 ```
 

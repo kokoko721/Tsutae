@@ -209,6 +209,14 @@ export async function stagePendingSecret(
 export async function getPendingSecret(env: Env): Promise<{ secret: string; accountLabel: string } | null> {
   const encrypted = await q.configGet(env, CONFIG_KEYS.pendingEncryptedSecret);
   if (!encrypted) return null;
+  const createdAt = Number.parseInt(
+    (await q.configGet(env, CONFIG_KEYS.pendingSecretCreatedAt)) ?? '0',
+    10
+  );
+  if (!createdAt || nowTs() - createdAt > 600) {
+    await clearPendingSecret(env);
+    return null;
+  }
   const accountLabel = (await q.configGet(env, CONFIG_KEYS.pendingSecretLabel)) ?? 'owner';
   return { secret: await decryptString(env, encrypted), accountLabel };
 }

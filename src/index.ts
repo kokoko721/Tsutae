@@ -1,5 +1,5 @@
 /**
- * InfoToday — Cloudflare Workers entry point.
+ * Tsutae — Cloudflare Workers entry point.
  *
  * Routing is explicit (no framework): every /api/* and /auth/* path below is
  * handled by the Worker, everything else is served from the static asset
@@ -14,7 +14,9 @@ import { uploadRoutes } from './routes/upload';
 import { articleRoutes } from './routes/articles';
 import { settingsRoutes } from './routes/settings';
 import { getArticleById } from './services/article';
-import { requireAuth } from './middleware/auth';
+import { requireAuthOrPublicAccess, viewerOf } from './middleware/auth';
+import { adminRoutes } from './routes/admin';
+import { interactionRoutes } from './routes/interactions';
 import { validateArticleId } from './utils/validation';
 import { getStatus } from './services/config';
 import { optionalSession } from './services/session';
@@ -41,15 +43,17 @@ register(setupRoutes);
 register(uploadRoutes);
 register(articleRoutes);
 register(settingsRoutes);
+register(adminRoutes);
+register(interactionRoutes);
 
 // Parameterised route: GET /api/articles/:id
 routes.push({
   method: 'GET',
   segments: ['api', 'articles', ':id'],
   handler: async (ctx) => {
-    await requireAuth(ctx.env, ctx.request);
+    const viewer = viewerOf(await requireAuthOrPublicAccess(ctx.env, ctx.request));
     const id = validateArticleId(ctx.params.id);
-    const article = await getArticleById(ctx.env, id);
+    const article = await getArticleById(ctx.env, viewer, id);
     if (!article) throw errors.notFound('Article not found');
     return json({ success: true, article });
   },
@@ -68,7 +72,7 @@ const SECURITY_HEADERS: Record<string, string> = {
     "default-src 'self'",
     "script-src 'self'",
     "style-src 'self'",
-    "img-src 'self' data: https: http:",
+    "img-src 'self' data: https:",
     "font-src 'self'",
     "connect-src 'self'",
     "form-action 'self'",
@@ -88,7 +92,7 @@ function withSecurityHeaders(response: Response): Response {
   return new Response(response.body, { status: response.status, statusText: response.statusText, headers });
 }
 
-const BOOT_AVATAR_MARKER = '<!--infotoday-boot-avatar-->';
+const BOOT_AVATAR_MARKER = '<!--tsutae-boot-avatar-->';
 
 /** The picture itself is served by GET /api/avatar; this only decides
  *  whether the loading screen has one. */
@@ -139,7 +143,13 @@ function match(pathname: string, method: string): { handler: Handler; params: Re
     for (let i = 0; i < route.segments.length; i += 1) {
       const seg = route.segments[i] as string;
       const actual = parts[i] as string;
-      if (seg.startsWith(':')) params[seg.slice(1)] = decodeURIComponent(actual);
+      if (seg.startsWith(':')) {
+        try {
+          params[seg.slice(1)] = decodeURIComponent(actual);
+        } catch {
+          return null; // malformed percent-encoding: no route, not a 500
+        }
+      }
       else if (seg !== actual) {
         ok = false;
         break;
@@ -185,6 +195,20 @@ export default {
       return withSecurityHeaders(
         json({ success: true, ok: true, status, time: Math.floor(Date.now() / 1000) })
       );
+    }
+
+    // CSRF depth: browsers send Origin on cross-site writes; a mismatch
+    // with our own origin is never a legitimate browser request. Non-
+    // browser clients (the publishing API) send no Origin and pass.
+    if (request.method !== 'GET' && request.method !== 'HEAD') {
+      const origin = request.headers.get('Origin');
+      if (origin && origin !== url.origin) {
+        return withSecurityHeaders(errorResponse(errors.forbidden('Cross-origin request rejected')));
+      }
+      const secFetchSite = request.headers.get('Sec-Fetch-Site');
+      if (secFetchSite === 'cross-site') {
+        return withSecurityHeaders(errorResponse(errors.forbidden('Cross-site request rejected')));
+      }
     }
 
     const found = match(url.pathname, request.method);

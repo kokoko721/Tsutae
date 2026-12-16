@@ -13,7 +13,7 @@ import { errors, sessionTtl } from '../utils/response';
 import { nowSeconds } from '../utils/time';
 import * as q from '../database/queries';
 
-export const SESSION_COOKIE = 'infotoday_session';
+export const SESSION_COOKIE = '__Host-tsutae_session';
 
 /** HttpOnly + Secure + SameSite=Lax + Path=/ exactly as required. */
 export function buildSessionCookie(name: string, value: string, maxAge: number): string {
@@ -37,7 +37,13 @@ export function readCookie(request: Request, name: string): string | null {
   for (const chunk of header.split(';')) {
     const idx = chunk.indexOf('=');
     if (idx < 0) continue;
-    if (chunk.slice(0, idx).trim() === name) return decodeURIComponent(chunk.slice(idx + 1).trim());
+    if (chunk.slice(0, idx).trim() === name) {
+      try {
+        return decodeURIComponent(chunk.slice(idx + 1).trim());
+      } catch {
+        return null; // malformed cookie encoding: treat as absent, never 500
+      }
+    }
   }
   return null;
 }
@@ -54,6 +60,9 @@ export async function createSession(
     expires_at: nowSeconds() + ttl,
   });
   await q.deleteExpiredSessions(env);
+  // Cap live sessions per account so repeated logins cannot pile up rows
+  // (and a stolen old cookie ages out of the newest set).
+  await q.pruneSessionsForUser(env, userId, 20);
   return { token, maxAge: ttl };
 }
 
@@ -80,7 +89,11 @@ export async function destroyAllSessions(env: Env): Promise<number> {
   return q.deleteAllSessions(env);
 }
 
-/** Resolve the current login or throw 401. */
+export function isBanned(user: AuthorizedUser): boolean {
+  return user.ban_permanent === 1 || (user.banned_until !== null && user.banned_until > nowSeconds());
+}
+
+/** Resolve the current login or throw 401. A banned account has no login. */
 export async function requireSession(
   env: Env,
   request: Request
@@ -92,7 +105,22 @@ export async function requireSession(
     await q.deleteSession(env, session.id);
     throw errors.unauthorized('Session is no longer valid');
   }
+  if (isBanned(user)) throw errors.forbidden('This account has been banned.');
   return { session, user };
+}
+
+/** If the current session belongs to a banned account, its ban details.
+ *  The session is kept only so the lock screen can say why; every
+ *  authenticated route still rejects a banned account. */
+export async function bannedSession(
+  env: Env,
+  request: Request
+): Promise<{ banned_until: number | null; ban_permanent: boolean } | null> {
+  const session = await loadSession(env, request);
+  if (!session) return null;
+  const user = await q.getAuthorizedUserById(env, session.user_id);
+  if (!user || !isBanned(user)) return null;
+  return { banned_until: user.banned_until, ban_permanent: user.ban_permanent === 1 };
 }
 
 export async function optionalSession(
@@ -102,7 +130,9 @@ export async function optionalSession(
   const session = await loadSession(env, request);
   if (!session) return null;
   const user = await q.getAuthorizedUserById(env, session.user_id);
-  return user ? { session, user } : null;
+  // A banned account has no login. The front end shows the lock screen
+  // with the ban notice (see bannedSession) instead of the reader.
+  return user && !isBanned(user) ? { session, user } : null;
 }
 
 export function sessionCookieHeader(token: string, maxAge: number): string {

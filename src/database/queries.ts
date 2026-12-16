@@ -106,7 +106,7 @@ export async function configDelete(env: Env, key: string): Promise<void> {
 }
 
 // ---------------------------------------------------------------------------
-// authorized_user — exactly one row, ever
+// authorized_user — the bound account(s); the first one is the administrator
 // ---------------------------------------------------------------------------
 
 export async function countAuthorizedUsers(env: Env): Promise<number> {
@@ -121,8 +121,8 @@ export async function insertSoleAuthorizedUser(
 ): Promise<boolean> {
   const res = await run(
     env,
-    `INSERT INTO authorized_user (github_id, username, avatar_url, created_at)
-     SELECT ?, ?, ?, ?
+    `INSERT INTO authorized_user (github_id, username, role, avatar_url, created_at)
+     SELECT ?, ?, 'admin', ?, ?
      WHERE NOT EXISTS (SELECT 1 FROM authorized_user)`,
     user.github_id,
     user.username,
@@ -138,7 +138,7 @@ export async function getAuthorizedUserByGithubId(
 ): Promise<AuthorizedUser | null> {
   return one<AuthorizedUser>(
     env,
-    'SELECT id, github_id, username, avatar_url, created_at FROM authorized_user WHERE github_id = ?',
+    `SELECT ${USER_COLUMNS} FROM authorized_user u LEFT JOIN user_levels l ON l.id = u.level_id WHERE u.github_id = ?`,
     githubId
   );
 }
@@ -146,7 +146,7 @@ export async function getAuthorizedUserByGithubId(
 export async function getAuthorizedUserById(env: Env, id: number): Promise<AuthorizedUser | null> {
   return one<AuthorizedUser>(
     env,
-    'SELECT id, github_id, username, avatar_url, created_at FROM authorized_user WHERE id = ?',
+    `SELECT ${USER_COLUMNS} FROM authorized_user u LEFT JOIN user_levels l ON l.id = u.level_id WHERE u.id = ?`,
     id
   );
 }
@@ -154,7 +154,7 @@ export async function getAuthorizedUserById(env: Env, id: number): Promise<Autho
 export async function getAnyAuthorizedUser(env: Env): Promise<AuthorizedUser | null> {
   return one<AuthorizedUser>(
     env,
-    'SELECT id, github_id, username, avatar_url, created_at FROM authorized_user ORDER BY id LIMIT 1'
+    `SELECT ${USER_COLUMNS} FROM authorized_user u LEFT JOIN user_levels l ON l.id = u.level_id ORDER BY u.id LIMIT 1`
   );
 }
 
@@ -164,6 +164,180 @@ export async function clearAuthorizedUsers(env: Env): Promise<void> {
 }
 
 /** Keeps identity on the numeric id while refreshing display fields on login. */
+const USER_COLUMNS =
+  'u.id, u.github_id, u.username, u.nickname, u.role, u.level_id, ' +
+  'l.name AS level_name, l.color AS level_color, ' +
+  'u.avatar_url, u.banned_until, u.ban_permanent, u.created_at';
+const USER_FROM = 'authorized_user u LEFT JOIN user_levels l ON l.id = u.level_id';
+
+/** A brand-new account from open registration. Always a regular user. */
+export async function insertRegisteredUser(
+  env: Env,
+  user: { github_id: string; username: string; avatar_url: string | null }
+): Promise<AuthorizedUser | null> {
+  await run(
+    env,
+    `INSERT OR IGNORE INTO authorized_user (github_id, username, role, avatar_url, created_at)
+     VALUES (?, ?, 'user', ?, ?)`,
+    user.github_id,
+    user.username,
+    user.avatar_url,
+    nowSeconds()
+  );
+  return getAuthorizedUserByGithubId(env, user.github_id);
+}
+
+/** Admin user list. Search matches id, GitHub id, username or nickname —
+ *  nicknames may repeat, so the id is what tells accounts apart. */
+export async function listUsers(env: Env, search: string, limit: number): Promise<AuthorizedUser[]> {
+  const term = search.trim();
+  if (!term) {
+    return all<AuthorizedUser>(
+      env,
+      `SELECT ${USER_COLUMNS} FROM ${USER_FROM} ORDER BY u.id LIMIT ?`,
+      limit
+    );
+  }
+  const like = `%${term.replace(/[%_\\]/g, '\\$&')}%`;
+  return all<AuthorizedUser>(
+    env,
+    `SELECT ${USER_COLUMNS} FROM ${USER_FROM}
+      WHERE CAST(u.id AS TEXT) = ? OR u.github_id = ?
+         OR u.username LIKE ? ESCAPE '\\' OR u.nickname LIKE ? ESCAPE '\\'
+      ORDER BY u.id LIMIT ?`,
+    term,
+    term,
+    like,
+    like,
+    limit
+  );
+}
+
+export async function countUsers(env: Env): Promise<number> {
+  const row = await one<{ n: number }>(env, 'SELECT COUNT(*) AS n FROM authorized_user');
+  return row?.n ?? 0;
+}
+
+// --- custom user levels （用户层级） ---
+
+export interface LevelRow {
+  id: number;
+  name: string;
+  color: string;
+  user_count: number;
+  created_at: number;
+}
+
+export async function listLevels(env: Env): Promise<LevelRow[]> {
+  return all<LevelRow>(
+    env,
+    `SELECT l.id, l.name, l.color, l.created_at,
+            (SELECT COUNT(*) FROM authorized_user u WHERE u.level_id = l.id) AS user_count
+       FROM user_levels l ORDER BY l.id`
+  );
+}
+
+export async function getLevel(env: Env, id: number): Promise<LevelRow | null> {
+  const rows = await listLevels(env);
+  return rows.find((l) => l.id === id) ?? null;
+}
+
+export async function insertLevel(
+  env: Env,
+  name: string,
+  color: string
+): Promise<LevelRow | null> {
+  const res = await run(
+    env,
+    'INSERT INTO user_levels (name, color, created_at) VALUES (?, ?, ?)',
+    name,
+    color,
+    nowSeconds()
+  );
+  const id = (res.meta as { last_row_id?: number } | undefined)?.last_row_id;
+  return id ? getLevel(env, id) : null;
+}
+
+export async function updateLevel(
+  env: Env,
+  id: number,
+  name: string,
+  color: string
+): Promise<void> {
+  await run(env, 'UPDATE user_levels SET name = ?, color = ? WHERE id = ?', name, color, id);
+}
+
+/** Deleting a level returns its members to ordinary users. */
+export async function deleteLevel(env: Env, id: number): Promise<void> {
+  await run(env, 'UPDATE authorized_user SET level_id = NULL WHERE level_id = ?', id);
+  await run(env, 'DELETE FROM user_levels WHERE id = ?', id);
+}
+
+/** Assign a level: 'admin' grants the administrator role, a level id sets
+ *  that badge, null returns the account to an ordinary user. */
+export async function setUserLevel(
+  env: Env,
+  userId: number,
+  level: 'admin' | number | null
+): Promise<void> {
+  if (level === 'admin') {
+    await run(env, "UPDATE authorized_user SET role = 'admin', level_id = NULL WHERE id = ?", userId);
+  } else if (level === null) {
+    await run(env, "UPDATE authorized_user SET role = 'user', level_id = NULL WHERE id = ?", userId);
+  } else {
+    await run(env, "UPDATE authorized_user SET role = 'user', level_id = ? WHERE id = ?", level, userId);
+  }
+}
+
+export async function setBan(
+  env: Env,
+  id: number,
+  bannedUntil: number | null,
+  permanent: boolean
+): Promise<void> {
+  await run(
+    env,
+    'UPDATE authorized_user SET banned_until = ?, ban_permanent = ? WHERE id = ?',
+    bannedUntil,
+    permanent ? 1 : 0,
+    id
+  );
+}
+
+export async function deleteSessionsForUser(env: Env, userId: number): Promise<number> {
+  const res = await run(env, 'DELETE FROM sessions WHERE user_id = ?', userId);
+  return changes(res);
+}
+
+/** Thorough deletion: sessions, article list entries, then the account. */
+export async function deleteUser(env: Env, id: number): Promise<void> {
+  await run(env, 'DELETE FROM sessions WHERE user_id = ?', id);
+  await run(env, 'DELETE FROM article_acl WHERE user_id = ?', id);
+  await run(env, 'DELETE FROM article_likes WHERE user_id = ?', id);
+  await run(env, 'DELETE FROM article_comment_likes WHERE user_id = ?', id);
+  await run(
+    env,
+    `DELETE FROM article_comment_likes
+      WHERE comment_id IN (SELECT id FROM article_comments WHERE user_id = ?)`,
+    id
+  );
+  // Replies to this account's comments go with them; replies *by* others
+  // that merely answered this account keep their text, prefix cleared.
+  await run(
+    env,
+    `DELETE FROM article_comments
+      WHERE parent_id IN (SELECT id FROM article_comments WHERE user_id = ? AND parent_id IS NULL)`,
+    id
+  );
+  await run(env, 'UPDATE article_comments SET reply_to_user_id = NULL WHERE reply_to_user_id = ?', id);
+  await run(env, 'DELETE FROM article_comments WHERE user_id = ?', id);
+  await run(env, 'DELETE FROM authorized_user WHERE id = ?', id);
+}
+
+export async function updateNickname(env: Env, id: number, nickname: string): Promise<void> {
+  await run(env, 'UPDATE authorized_user SET nickname = ? WHERE id = ?', nickname, id);
+}
+
 export async function refreshAuthorizedUser(
   env: Env,
   id: number,
@@ -262,7 +436,10 @@ export async function clearSecurity(env: Env): Promise<void> {
 // articles (index rows only; bodies live in R2)
 // ---------------------------------------------------------------------------
 
-export async function insertArticle(env: Env, article: ArticleRecord): Promise<void> {
+export async function insertArticle(
+  env: Env,
+  article: Omit<ArticleRecord, 'visibility' | 'comments_enabled'>
+): Promise<void> {
   await run(
     env,
     'INSERT INTO articles (id, title, object_key, created_at) VALUES (?, ?, ?, ?)',
@@ -273,42 +450,422 @@ export async function insertArticle(env: Env, article: ArticleRecord): Promise<v
   );
 }
 
+const ARTICLE_COLUMNS = 'a.id, a.title, a.object_key, a.visibility, a.comments_enabled, a.created_at';
+
+/** Who is reading: an account id (null for a guest) and the admin bypass. */
+export interface Viewer {
+  userId: number | null;
+  isAdmin: boolean;
+}
+
+/**
+ * The black/white-list rule as one SQL condition, shared by every read so
+ * lists, the archive, counts and single articles can never disagree.
+ */
+function visibleCondition(viewer: Viewer): { sql: string; bindings: unknown[] } {
+  if (viewer.isAdmin) return { sql: '1 = 1', bindings: [] };
+  const uid = viewer.userId;
+  return {
+    sql: `(a.visibility = 'default'
+      OR (a.visibility = 'blacklist' AND ? IS NOT NULL AND NOT EXISTS
+            (SELECT 1 FROM article_acl acl WHERE acl.article_id = a.id AND acl.user_id = ?))
+      OR (a.visibility = 'whitelist' AND ? IS NOT NULL AND EXISTS
+            (SELECT 1 FROM article_acl acl WHERE acl.article_id = a.id AND acl.user_id = ?)))`,
+    bindings: [uid, uid, uid, uid],
+  };
+}
+
 export async function getArticleRecord(env: Env, id: string): Promise<ArticleRecord | null> {
   return one<ArticleRecord>(
     env,
-    'SELECT id, title, object_key, created_at FROM articles WHERE id = ?',
+    'SELECT id, title, object_key, visibility, comments_enabled, created_at FROM articles WHERE id = ?',
     id
   );
 }
 
-export async function listArticleMeta(env: Env, limit: number, offset: number): Promise<ArticleMeta[]> {
+export async function getVisibleArticleRecord(
+  env: Env,
+  id: string,
+  viewer: Viewer
+): Promise<ArticleRecord | null> {
+  const cond = visibleCondition(viewer);
+  return one<ArticleRecord>(
+    env,
+    `SELECT ${ARTICLE_COLUMNS} FROM articles a WHERE a.id = ? AND ${cond.sql}`,
+    id,
+    ...cond.bindings
+  );
+}
+
+export async function listArticleMeta(
+  env: Env,
+  viewer: Viewer,
+  limit: number,
+  offset: number
+): Promise<ArticleMeta[]> {
+  const cond = visibleCondition(viewer);
   return all<ArticleMeta>(
     env,
-    'SELECT id, title, created_at FROM articles ORDER BY created_at DESC, id DESC LIMIT ? OFFSET ?',
+    `SELECT a.id, a.title, a.created_at FROM articles a WHERE ${cond.sql}
+      ORDER BY a.created_at DESC, a.id DESC LIMIT ? OFFSET ?`,
+    ...cond.bindings,
     limit,
     offset
   );
 }
 
-export async function countArticles(env: Env): Promise<number> {
-  const row = await one<{ n: number }>(env, 'SELECT COUNT(*) AS n FROM articles');
+export async function countArticles(env: Env, viewer?: Viewer): Promise<number> {
+  if (!viewer) {
+    const row = await one<{ n: number }>(env, 'SELECT COUNT(*) AS n FROM articles');
+    return row?.n ?? 0;
+  }
+  const cond = visibleCondition(viewer);
+  const row = await one<{ n: number }>(
+    env,
+    `SELECT COUNT(*) AS n FROM articles a WHERE ${cond.sql}`,
+    ...cond.bindings
+  );
   return row?.n ?? 0;
 }
 
-export async function latestArticleRecord(env: Env): Promise<ArticleRecord | null> {
+export async function latestArticleRecord(
+  env: Env,
+  viewer: Viewer
+): Promise<ArticleRecord | null> {
+  const cond = visibleCondition(viewer);
   return one<ArticleRecord>(
     env,
-    'SELECT id, title, object_key, created_at FROM articles ORDER BY created_at DESC, id DESC LIMIT 1'
+    `SELECT ${ARTICLE_COLUMNS} FROM articles a WHERE ${cond.sql}
+      ORDER BY a.created_at DESC, a.id DESC LIMIT 1`,
+    ...cond.bindings
   );
 }
 
 /** Flat newest-first index used to build the archive tree. */
-export async function articleIndex(env: Env, limit: number): Promise<ArticleMeta[]> {
+export async function articleIndex(
+  env: Env,
+  viewer: Viewer,
+  limit: number
+): Promise<ArticleMeta[]> {
+  const cond = visibleCondition(viewer);
   return all<ArticleMeta>(
     env,
-    'SELECT id, title, created_at FROM articles ORDER BY created_at DESC, id DESC LIMIT ?',
+    `SELECT a.id, a.title, a.created_at FROM articles a WHERE ${cond.sql}
+      ORDER BY a.created_at DESC, a.id DESC LIMIT ?`,
+    ...cond.bindings,
     limit
   );
+}
+
+// --- article administration (administrator only, enforced by the routes) ---
+
+export interface AdminArticleRow extends ArticleMeta {
+  visibility: string;
+  comments_enabled: number;
+  acl_count: number;
+  like_count: number;
+  comment_count: number;
+}
+
+export async function listAdminArticles(
+  env: Env,
+  limit: number,
+  search = ''
+): Promise<AdminArticleRow[]> {
+  const needle = search.trim();
+  const like = `%${needle.replace(/[\\%_]/g, (c) => `\\${c}`)}%`;
+  return all<AdminArticleRow>(
+    env,
+    `SELECT a.id, a.title, a.created_at, a.visibility, a.comments_enabled,
+            (SELECT COUNT(*) FROM article_acl acl WHERE acl.article_id = a.id) AS acl_count,
+            (SELECT COUNT(*) FROM article_likes l WHERE l.article_id = a.id) AS like_count,
+            (SELECT COUNT(*) FROM article_comments c WHERE c.article_id = a.id) AS comment_count
+       FROM articles a
+      WHERE (? = '' OR a.title LIKE ? ESCAPE '\\' OR a.id = ?)
+      ORDER BY a.created_at DESC, a.id DESC LIMIT ?`,
+    needle,
+    like,
+    needle,
+    limit
+  );
+}
+
+export async function getArticleAclUserIds(env: Env, articleId: string): Promise<number[]> {
+  const rows = await all<{ user_id: number }>(
+    env,
+    'SELECT user_id FROM article_acl WHERE article_id = ? ORDER BY user_id',
+    articleId
+  );
+  return rows.map((r) => r.user_id);
+}
+
+export async function setArticleVisibility(
+  env: Env,
+  articleId: string,
+  visibility: string,
+  userIds: number[]
+): Promise<void> {
+  const statements = [
+    env.DB.prepare('UPDATE articles SET visibility = ? WHERE id = ?').bind(visibility, articleId),
+    env.DB.prepare('DELETE FROM article_acl WHERE article_id = ?').bind(articleId),
+    ...userIds.map((userId) =>
+      env.DB.prepare('INSERT OR IGNORE INTO article_acl (article_id, user_id) VALUES (?, ?)').bind(
+        articleId,
+        userId
+      )
+    ),
+  ];
+  await env.DB.batch(statements);
+}
+
+export async function deleteArticleRecord(env: Env, id: string): Promise<void> {
+  await run(env, 'DELETE FROM article_acl WHERE article_id = ?', id);
+  await run(env, 'DELETE FROM article_likes WHERE article_id = ?', id);
+  await run(
+    env,
+    `DELETE FROM article_comment_likes
+      WHERE comment_id IN (SELECT id FROM article_comments WHERE article_id = ?)`,
+    id
+  );
+  await run(env, 'DELETE FROM article_comments WHERE article_id = ?', id);
+  await run(env, 'DELETE FROM articles WHERE id = ?', id);
+}
+
+export async function setArticleCommentsEnabled(
+  env: Env,
+  articleId: string,
+  enabled: boolean
+): Promise<void> {
+  await run(
+    env,
+    'UPDATE articles SET comments_enabled = ? WHERE id = ?',
+    enabled ? 1 : 0,
+    articleId
+  );
+}
+
+// --- interactions: likes and comments (D1, served by the Worker) ---
+
+export async function countLikes(env: Env, articleId: string): Promise<number> {
+  const row = await one<{ n: number }>(
+    env,
+    'SELECT COUNT(*) AS n FROM article_likes WHERE article_id = ?',
+    articleId
+  );
+  return row?.n ?? 0;
+}
+
+export async function hasLiked(env: Env, articleId: string, userId: number): Promise<boolean> {
+  const row = await one<{ n: number }>(
+    env,
+    'SELECT COUNT(*) AS n FROM article_likes WHERE article_id = ? AND user_id = ?',
+    articleId,
+    userId
+  );
+  return (row?.n ?? 0) > 0;
+}
+
+/** Toggle one account's like; returns the new state and total. */
+export async function toggleLike(
+  env: Env,
+  articleId: string,
+  userId: number
+): Promise<{ liked: boolean; likeCount: number }> {
+  const inserted = await run(
+    env,
+    `INSERT OR IGNORE INTO article_likes (article_id, user_id, created_at) VALUES (?, ?, ?)`,
+    articleId,
+    userId,
+    nowSeconds()
+  );
+  let liked = changes(inserted) === 1;
+  if (!liked) {
+    await run(
+      env,
+      'DELETE FROM article_likes WHERE article_id = ? AND user_id = ?',
+      articleId,
+      userId
+    );
+    liked = false;
+  }
+  return { liked, likeCount: await countLikes(env, articleId) };
+}
+
+export interface CommentRow {
+  id: string;
+  article_id: string;
+  user_id: number;
+  parent_id: string | null;
+  reply_to_user_id: number | null;
+  reply_to_username: string | null;
+  reply_to_nickname: string | null;
+  content: string;
+  created_at: number;
+  username: string;
+  nickname: string | null;
+  role: string;
+  level_name: string | null;
+  level_color: string | null;
+  avatar_url: string | null;
+  like_count: number;
+  liked: number;
+}
+
+const COMMENT_SELECT = `SELECT c.id, c.article_id, c.user_id, c.parent_id,
+       c.reply_to_user_id, ru.username AS reply_to_username,
+       ru.nickname AS reply_to_nickname, c.content, c.created_at,
+       u.username, u.nickname, u.role, lv.name AS level_name,
+       lv.color AS level_color, u.avatar_url,
+       (SELECT COUNT(*) FROM article_comment_likes cl WHERE cl.comment_id = c.id) AS like_count,
+       EXISTS (SELECT 1 FROM article_comment_likes cl2
+                WHERE cl2.comment_id = c.id AND cl2.user_id = ?) AS liked
+  FROM article_comments c
+  JOIN authorized_user u ON u.id = c.user_id
+  LEFT JOIN user_levels lv ON lv.id = u.level_id
+  LEFT JOIN authorized_user ru ON ru.id = c.reply_to_user_id`;
+
+/** Top-level comments, newest first, each followed by its replies oldest
+ *  first. The route nests them; one query keeps D1 round-trips flat. */
+export async function listComments(
+  env: Env,
+  articleId: string,
+  viewerId: number | null,
+  topLimit: number,
+  topOffset = 0
+): Promise<CommentRow[]> {
+  return all<CommentRow>(
+    env,
+    `${COMMENT_SELECT}
+      WHERE c.article_id = ?
+        AND (c.id IN (
+              SELECT id FROM article_comments
+               WHERE article_id = ? AND parent_id IS NULL
+               ORDER BY created_at DESC, rowid DESC LIMIT ? OFFSET ?)
+             OR c.parent_id IN (
+              SELECT id FROM article_comments
+               WHERE article_id = ? AND parent_id IS NULL
+               ORDER BY created_at DESC, rowid DESC LIMIT ? OFFSET ?))
+      ORDER BY CASE WHEN c.parent_id IS NULL THEN 0 ELSE 1 END,
+               CASE WHEN c.parent_id IS NULL THEN -c.created_at ELSE c.created_at END,
+               CASE WHEN c.parent_id IS NULL THEN -c.rowid ELSE c.rowid END`,
+    viewerId ?? -1,
+    articleId,
+    articleId,
+    topLimit,
+    topOffset,
+    articleId,
+    topLimit,
+    topOffset
+  );
+}
+
+export async function countTopLevelComments(env: Env, articleId: string): Promise<number> {
+  const row = await one<{ n: number }>(
+    env,
+    'SELECT COUNT(*) AS n FROM article_comments WHERE article_id = ? AND parent_id IS NULL',
+    articleId
+  );
+  return row?.n ?? 0;
+}
+
+export async function countComments(env: Env, articleId: string): Promise<number> {
+  const row = await one<{ n: number }>(
+    env,
+    'SELECT COUNT(*) AS n FROM article_comments WHERE article_id = ?',
+    articleId
+  );
+  return row?.n ?? 0;
+}
+
+export async function insertComment(
+  env: Env,
+  comment: {
+    id: string;
+    article_id: string;
+    user_id: number;
+    parent_id: string | null;
+    reply_to_user_id: number | null;
+    content: string;
+  }
+): Promise<CommentRow | null> {
+  await run(
+    env,
+    `INSERT INTO article_comments
+       (id, article_id, user_id, parent_id, reply_to_user_id, content, created_at)
+     VALUES (?, ?, ?, ?, ?, ?, ?)`,
+    comment.id,
+    comment.article_id,
+    comment.user_id,
+    comment.parent_id,
+    comment.reply_to_user_id,
+    comment.content,
+    nowSeconds()
+  );
+  return one<CommentRow>(env, `${COMMENT_SELECT} WHERE c.id = ?`, comment.user_id, comment.id);
+}
+
+export async function getComment(
+  env: Env,
+  id: string,
+  viewerId: number | null = null
+): Promise<CommentRow | null> {
+  return one<CommentRow>(env, `${COMMENT_SELECT} WHERE c.id = ?`, viewerId ?? -1, id);
+}
+
+/** Delete a comment; a top-level comment takes its replies (and their
+ *  likes) with it. */
+export async function deleteComment(env: Env, id: string): Promise<void> {
+  await run(
+    env,
+    `DELETE FROM article_comment_likes
+      WHERE comment_id = ? OR comment_id IN (SELECT id FROM article_comments WHERE parent_id = ?)`,
+    id,
+    id
+  );
+  await run(env, 'DELETE FROM article_comments WHERE parent_id = ?', id);
+  await run(env, 'DELETE FROM article_comments WHERE id = ?', id);
+}
+
+/** Toggle one account's like on a comment. */
+export async function toggleCommentLike(
+  env: Env,
+  commentId: string,
+  userId: number
+): Promise<{ liked: boolean; likeCount: number }> {
+  const inserted = await run(
+    env,
+    'INSERT OR IGNORE INTO article_comment_likes (comment_id, user_id, created_at) VALUES (?, ?, ?)',
+    commentId,
+    userId,
+    nowSeconds()
+  );
+  let liked = changes(inserted) === 1;
+  if (!liked) {
+    await run(
+      env,
+      'DELETE FROM article_comment_likes WHERE comment_id = ? AND user_id = ?',
+      commentId,
+      userId
+    );
+    liked = false;
+  }
+  const row = await one<{ n: number }>(
+    env,
+    'SELECT COUNT(*) AS n FROM article_comment_likes WHERE comment_id = ?',
+    commentId
+  );
+  return { liked, likeCount: row?.n ?? 0 };
+}
+
+export async function countExistingUsers(env: Env, ids: number[]): Promise<number> {
+  if (ids.length === 0) return 0;
+  const marks = ids.map(() => '?').join(', ');
+  const row = await one<{ n: number }>(
+    env,
+    `SELECT COUNT(*) AS n FROM authorized_user WHERE id IN (${marks})`,
+    ...ids
+  );
+  return row?.n ?? 0;
 }
 
 // ---------------------------------------------------------------------------
@@ -339,6 +896,17 @@ export async function getSession(env: Env, id: string): Promise<SessionRow | nul
 
 export async function deleteSession(env: Env, id: string): Promise<void> {
   await run(env, 'DELETE FROM sessions WHERE id = ?', id);
+}
+
+export async function pruneSessionsForUser(env: Env, userId: number, keep: number): Promise<void> {
+  await run(
+    env,
+    `DELETE FROM sessions WHERE user_id = ? AND id NOT IN (
+       SELECT id FROM sessions WHERE user_id = ? ORDER BY expires_at DESC LIMIT ?)`,
+    userId,
+    userId,
+    keep
+  );
 }
 
 export async function deleteExpiredSessions(env: Env): Promise<void> {

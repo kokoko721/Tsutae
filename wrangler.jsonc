@@ -1,8 +1,8 @@
 {
-  // InfoToday — Cloudflare Workers deployment configuration
+  // Tsutae — Cloudflare Workers deployment configuration (worker/resource names keep the old internal names)
   "$schema": "node_modules/wrangler/config-schema.json",
 
-  "name": "infotoday",
+  "name": "tsutae",
   "main": "src/index.ts",
   "compatibility_date": "2025-06-01",
   "compatibility_flags": ["nodejs_compat"],
@@ -23,14 +23,14 @@
 
   // -----------------------------------------------------------------
   // Bindings — create the resources first, then paste the real ids:
-  //   wrangler d1 create infotoday-db
-  //   wrangler r2 bucket create infotoday-articles
+  //   wrangler d1 create tsutae-db
+  //   wrangler r2 bucket create tsutae-articles
   //   wrangler kv namespace create CONFIG_KV
   // -----------------------------------------------------------------
   "d1_databases": [
     {
       "binding": "DB",
-      "database_name": "infotoday-db",
+      "database_name": "tsutae-db",
       "database_id": "REPLACE_WITH_YOUR_D1_DATABASE_ID",
       "migrations_dir": "migrations"
     }
@@ -39,7 +39,7 @@
   "r2_buckets": [
     {
       "binding": "ARTICLES_BUCKET",
-      "bucket_name": "infotoday-articles"
+      "bucket_name": "tsutae-articles"
     }
   ],
 

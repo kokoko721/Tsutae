@@ -5,11 +5,26 @@
 
 import type { Env } from '../types';
 import { errors, json } from '../utils/response';
-import { readJsonBody, optionalString, validateTimezone, validateTheme } from '../utils/validation';
-import { requireAuth } from '../middleware/auth';
-import { CONFIG_KEYS, getPreferences, setValue } from '../services/config';
+import {
+  readJsonBody,
+  optionalString,
+  validateBoolean,
+  validateTimezone,
+  validateTheme,
+} from '../utils/validation';
+import { requireAdmin, requireAuth } from '../middleware/auth';
+import {
+  CONFIG_KEYS,
+  DEFAULT_SITE_NAME,
+  getAllowRegistration,
+  getInteractionsEnabled,
+  getPreferences,
+  getPublicAccess,
+  setValue,
+} from '../services/config';
 import * as q from '../database/queries';
 import {
+  claimStep,
   clearPendingSecret,
   commitPendingSecret,
   currentStep,
@@ -32,57 +47,95 @@ export interface SettingsCtx {
 export async function getSettings(ctx: SettingsCtx): Promise<Response> {
   const { env, request } = ctx;
   const { user } = await requireAuth(env, request);
+  const isAdmin = user.role === 'admin';
   const prefs = await getPreferences(env);
-  const security = await q.readSecurity(env);
-  const pending = await q.configGet(env, CONFIG_KEYS.pendingEncryptedSecret);
+  const security = isAdmin ? await q.readSecurity(env) : null;
+  const pending = isAdmin ? await q.configGet(env, CONFIG_KEYS.pendingEncryptedSecret) : null;
 
   return json({
     success: true,
+    is_admin: isAdmin,
+    user_count: isAdmin ? await q.countUsers(env) : 1,
     settings: {
       timezone: prefs.timezone,
       theme: prefs.theme,
-      site_name: (await q.configGet(env, CONFIG_KEYS.siteName)) ?? 'InfoToday',
+      site_name: (await q.configGet(env, CONFIG_KEYS.siteName)) ?? DEFAULT_SITE_NAME,
+      // Site switches are the administrator's business; an ordinary
+      // account only ever sees its own account section.
+      public_access: isAdmin ? await getPublicAccess(env) : false,
+      allow_registration: isAdmin ? await getAllowRegistration(env) : false,
+      interactions_enabled: isAdmin ? await getInteractionsEnabled(env) : false,
     },
     account: {
       username: user.username,
+      nickname: user.nickname,
+      role: user.role,
+      level:
+      user.role === 'admin'
+        ? { id: null, name: '管理员', color: 'gold' }
+        : user.level_id
+        ? { id: user.level_id, name: user.level_name, color: user.level_color }
+        : null,
       github_id: user.github_id,
       avatar_url: user.avatar_url,
       bound_at: user.created_at,
     },
-    totp: {
-      provisioned: Boolean(security?.encrypted_totp_secret),
-      verified: security?.totp_verified === 1,
-      rotation_pending: Boolean(pending),
-      last_used_step: security?.last_used_totp_step ?? null,
-    },
+    totp: isAdmin
+      ? {
+          provisioned: Boolean(security?.encrypted_totp_secret),
+          verified: security?.totp_verified === 1,
+          rotation_pending: Boolean(pending),
+          last_used_step: security?.last_used_totp_step ?? null,
+        }
+      : null,
   });
 }
 
-/** PATCH /api/settings — timezone and/or theme. */
+/** PATCH /api/settings — site title, timezone, theme and/or public access. */
 export async function patchSettings(ctx: SettingsCtx): Promise<Response> {
   const { env, request } = ctx;
-  await requireAuth(env, request);
+  await requireAdmin(env, request);
 
   const body = await readJsonBody(request, 8 * 1024);
-  const updated: Record<string, string> = {};
-
+  // Validate everything first: a bad field must not leave earlier fields
+  // already saved behind a 422.
+  const writes: Array<[string, string]> = [];
+  const updated: Record<string, string | boolean> = {};
   if (body.timezone !== undefined) {
     updated.timezone = validateTimezone(body.timezone);
-    await setValue(env, CONFIG_KEYS.timezone, updated.timezone);
+    writes.push([CONFIG_KEYS.timezone, updated.timezone]);
   }
   if (body.theme !== undefined) {
     updated.theme = validateTheme(body.theme);
-    await setValue(env, CONFIG_KEYS.theme, updated.theme);
+    writes.push([CONFIG_KEYS.theme, updated.theme]);
   }
   if (body.site_name !== undefined) {
     const name = optionalString(body, 'site_name', 80);
     if (!name) throw errors.unprocessable('site_name must be a non-empty string');
     updated.site_name = name;
-    await setValue(env, CONFIG_KEYS.siteName, name);
+    writes.push([CONFIG_KEYS.siteName, name]);
   }
-  if (Object.keys(updated).length === 0) {
-    throw errors.unprocessable('Nothing to update: send timezone, theme and/or site_name');
+  if (body.public_access !== undefined) {
+    const publicAccess = validateBoolean(body.public_access, 'public_access');
+    updated.public_access = publicAccess;
+    writes.push([CONFIG_KEYS.publicAccess, publicAccess ? '1' : '0']);
   }
+  if (body.allow_registration !== undefined) {
+    const allowRegistration = validateBoolean(body.allow_registration, 'allow_registration');
+    updated.allow_registration = allowRegistration;
+    writes.push([CONFIG_KEYS.allowRegistration, allowRegistration ? '1' : '0']);
+  }
+  if (body.interactions_enabled !== undefined) {
+    const interactions = validateBoolean(body.interactions_enabled, 'interactions_enabled');
+    updated.interactions_enabled = interactions;
+    writes.push([CONFIG_KEYS.interactionsEnabled, interactions ? '1' : '0']);
+  }
+  if (writes.length === 0) {
+    throw errors.unprocessable(
+      'Nothing to update: send timezone, theme, site_name, public_access, allow_registration and/or interactions_enabled'
+    );
+  }
+  for (const [key, value] of writes) await setValue(env, key, value);
   return json({ success: true, updated });
 }
 
@@ -93,7 +146,7 @@ export async function patchSettings(ctx: SettingsCtx): Promise<Response> {
  */
 export async function postRotateStart(ctx: SettingsCtx): Promise<Response> {
   const { env, request } = ctx;
-  const { user } = await requireAuth(env, request);
+  const { user } = await requireAdmin(env, request);
 
   const budget = LIMITS.setupTotpFailures();
   const gate = await enforce(env, `rotate:ip:${clientKey(request)}`, budget.limit, budget.window);
@@ -108,8 +161,14 @@ export async function postRotateStart(ctx: SettingsCtx): Promise<Response> {
   }
   const stored = await loadSecret(env);
   if (!stored) throw errors.forbidden('No TOTP secret is configured.');
-  if ((await verifyCode(stored.secret, confirmCode.replace(/[\s-]/g, ''), currentStep())) === null) {
+  const matched = await verifyCode(stored.secret, confirmCode.replace(/[\s-]/g, ''), currentStep());
+  if (matched === null) {
     throw errors.unauthorized('Confirmation code is not valid for the current TOTP secret');
+  }
+  // Spend the confirmation code so an intercepted one cannot be replayed
+  // to stage another secret inside the same window.
+  if (!(await claimStep(env, matched))) {
+    throw errors.conflict('This confirmation code was already used. Wait for a new one.');
   }
 
   const issuer = (env.ISSUER_LABEL ?? 'NEWS').trim() || 'NEWS';
@@ -125,7 +184,13 @@ export async function postRotateStart(ctx: SettingsCtx): Promise<Response> {
 /** POST /api/settings/totp/rotate/verify — STEP B: commit (old key dies now). */
 export async function postRotateVerify(ctx: SettingsCtx): Promise<Response> {
   const { env, request } = ctx;
-  await requireAuth(env, request);
+  await requireAdmin(env, request);
+
+  const budget = LIMITS.setupTotpFailures();
+  const gate = await enforce(env, `rotate:verify:${clientKey(request)}`, budget.limit, budget.window);
+  if (!gate.allowed) {
+    throw errors.tooManyRequests(`Too many verification attempts. Retry in ${gate.retryAfter}s.`);
+  }
 
   const body = await readJsonBody(request, 4 * 1024);
   const code = optionalString(body, 'code', 8);
@@ -150,7 +215,7 @@ export async function postRotateVerify(ctx: SettingsCtx): Promise<Response> {
 /** POST /api/settings/totp/rotate/cancel */
 export async function postRotateCancel(ctx: SettingsCtx): Promise<Response> {
   const { env, request } = ctx;
-  await requireAuth(env, request);
+  await requireAdmin(env, request);
   await clearPendingSecret(env);
   return json({ success: true, message: 'Rotation cancelled. The existing secret is unchanged.' });
 }

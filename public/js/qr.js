@@ -32,30 +32,52 @@ export function renderQr(container, text) {
     const svg = document.createElementNS(SVG_NS, 'svg');
     svg.setAttribute('viewBox', `0 0 ${size} ${size}`);
     svg.setAttribute('class', 'qr-svg');
-    svg.setAttribute('shape-rendering', 'crispEdges');
     svg.setAttribute('role', 'img');
     svg.setAttribute('aria-label', 'TOTP 密钥二维码');
 
+    // White ground with rounded corners matching the box around it, so
+    // no square white edge shows inside the rounded frame.
     const bg = document.createElementNS(SVG_NS, 'rect');
     bg.setAttribute('x', '0');
     bg.setAttribute('y', '0');
     bg.setAttribute('width', String(size));
     bg.setAttribute('height', String(size));
+    bg.setAttribute('rx', String(size * 0.055));
     bg.setAttribute('fill', '#ffffff');
     svg.appendChild(bg);
 
+    // Rounded modules: a corner is rounded only where the neighbouring
+    // modules are light, so runs of dark modules flow into smooth blobs
+    // (finder patterns included) while staying perfectly scannable.
+    const dark = (r, c) => r >= 0 && r < count && c >= 0 && c < count && qr.isDark(r, c);
+    const R = 0.5;
+    let d = '';
     for (let row = 0; row < count; row += 1) {
       for (let col = 0; col < count; col += 1) {
-        if (!qr.isDark(row, col)) continue;
-        const rect = document.createElementNS(SVG_NS, 'rect');
-        rect.setAttribute('x', String(col + QUIET_ZONE));
-        rect.setAttribute('y', String(row + QUIET_ZONE));
-        rect.setAttribute('width', '1');
-        rect.setAttribute('height', '1');
-        rect.setAttribute('fill', '#000000');
-        svg.appendChild(rect);
+        if (!dark(row, col)) continue;
+        const x = col + QUIET_ZONE;
+        const y = row + QUIET_ZONE;
+        const tl = !dark(row - 1, col) && !dark(row, col - 1) ? R : 0;
+        const tr = !dark(row - 1, col) && !dark(row, col + 1) ? R : 0;
+        const br = !dark(row + 1, col) && !dark(row, col + 1) ? R : 0;
+        const bl = !dark(row + 1, col) && !dark(row, col - 1) ? R : 0;
+        d +=
+          `M${x + tl} ${y}` +
+          `L${x + 1 - tr} ${y}` +
+          (tr ? `Q${x + 1} ${y} ${x + 1} ${y + tr}` : '') +
+          `L${x + 1} ${y + 1 - br}` +
+          (br ? `Q${x + 1} ${y + 1} ${x + 1 - br} ${y + 1}` : '') +
+          `L${x + bl} ${y + 1}` +
+          (bl ? `Q${x} ${y + 1} ${x} ${y + 1 - bl}` : '') +
+          `L${x} ${y + tl}` +
+          (tl ? `Q${x} ${y} ${x + tl} ${y}` : '') +
+          'Z';
       }
     }
+    const path = document.createElementNS(SVG_NS, 'path');
+    path.setAttribute('d', d);
+    path.setAttribute('fill', '#1d1d1f');
+    svg.appendChild(path);
 
     container.replaceChildren(svg);
     return true;

@@ -1,13 +1,13 @@
 /**
- * POST /api/upload — the Muse / AI Agent ingestion endpoint (spec 7).
+ * POST /api/upload — the blog publishing endpoint (spec 7).
  *
- * What the agent needs to know: the URL, the TOTP secret and this JSON shape.
+ * What a publisher needs to know: the URL, the TOTP secret and this JSON shape.
  * Nothing about R2 / D1 / the site internals is exposed, and no web session is
  * required (upload auth and web login are independent).
  *
  * Order of operations is deliberate:
  *   HTTPS -> transport gates -> payload parsed & validated -> TOTP spent -> stored
- * so a bad request never consumes the agent's 30 second time window.
+ * so a bad request never consumes the publisher's 30 second time window.
  */
 
 import type { Env } from '../types';
@@ -34,7 +34,9 @@ export interface UploadRouteCtx {
 /** TLS only. Local `wrangler dev` over http://127.0.0.1 is exempted. */
 function assertHttps(request: Request): void {
   const target = new URL(request.url);
-  const proto = request.headers.get('X-Forwarded-Proto') ?? target.protocol.replace(':', '');
+  // Never trust X-Forwarded-Proto: a client can send it. Cloudflare
+  // terminates TLS and the Worker sees the real scheme in the URL.
+  const proto = target.protocol.replace(':', '');
   const host = target.hostname;
   const isLocal = host === 'localhost' || host === '127.0.0.1' || host === '::1';
   if (proto !== 'https' && !isLocal) {

@@ -68,15 +68,36 @@ async function buildProgress(env: Env, request: Request): Promise<SetupProgress>
     setupGate(env),
     readSetupSessionOptional(env, request),
   ]);
+  // After initialization this endpoint says nothing but the status: the
+  // bound account's GitHub identity is not public information.
+  if (status === 'INITIALIZED') {
+    return {
+      status,
+      needsPassword: false,
+      lockedUntil: null,
+      attemptsLeft: null,
+      hasSetupSession: false,
+      steps: {
+        githubBound: true,
+        totpGenerated: true,
+        totpVerified: true,
+        timezoneSet: true,
+        themeSet: true,
+      },
+      boundUser: null,
+    };
+  }
   const user = await q.getAnyAuthorizedUser(env);
   const securityRow = await q.readSecurity(env);
+  const inWizard = Boolean(session);
 
   return {
     status,
     needsPassword: gate.required,
-    lockedUntil: gate.lockedUntil,
-    attemptsLeft: gate.attemptsLeft,
-    hasSetupSession: Boolean(session) && status !== 'INITIALIZED',
+    // Lockout details only for the person actually running the wizard.
+    lockedUntil: inWizard ? gate.lockedUntil : null,
+    attemptsLeft: inWizard ? gate.attemptsLeft : null,
+    hasSetupSession: inWizard,
     steps: {
       githubBound: Boolean(user),
       totpGenerated: Boolean(securityRow && securityRow.encrypted_totp_secret),
@@ -84,9 +105,10 @@ async function buildProgress(env: Env, request: Request): Promise<SetupProgress>
       timezoneSet: isValidTimezone((await q.configGet(env, CONFIG_KEYS.timezone)) ?? ''),
       themeSet: isTheme(await q.configGet(env, CONFIG_KEYS.theme)),
     },
-    boundUser: user
-      ? { username: user.username, avatar_url: user.avatar_url, github_id: user.github_id }
-      : null,
+    boundUser:
+      inWizard && user
+        ? { username: user.username, avatar_url: user.avatar_url, github_id: user.github_id }
+        : null,
   };
 }
 
@@ -186,6 +208,10 @@ export async function postTotpGenerate(ctx: { env: Env; request: Request }): Pro
   const bound = await q.getAnyAuthorizedUser(env);
   if (!bound) {
     throw errors.badRequest('Complete the GitHub binding step before generating a TOTP key.');
+  }
+  const existing = await loadSecret(env);
+  if (existing?.verified) {
+    throw errors.conflict('The TOTP key is already verified. Restart the wizard to start over.');
   }
 
   const issuer = (env.ISSUER_LABEL ?? 'NEWS').trim() || 'NEWS';

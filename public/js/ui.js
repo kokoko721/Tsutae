@@ -35,7 +35,7 @@ export function applyTheme(theme) {
 }
 
 export function applySiteTitle(title) {
-  const value = String(title ?? '').trim() || 'InfoToday';
+  const value = String(title ?? '').trim() || 'Tsutae';
   document.title = value;
   const node = document.querySelector('.sidebar-title');
   if (node) node.textContent = value;

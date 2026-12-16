@@ -1,6 +1,6 @@
-# InfoToday 部署手册
+# Tsutae 部署手册
 
-目标：把一个可实际运行的 InfoToday 部署到 Cloudflare Workers。全程只需要
+目标：把一个可实际运行的 Tsutae 部署到 Cloudflare Workers。全程只需要
 Cloudflare 账号（Workers）、GitHub 账号（OAuth App）和一台装了 Node 18+ 的机器。
 
 ---
@@ -27,17 +27,17 @@ npm install --include=dev
 ## 1. 创建 Cloudflare 资源
 
 ```bash
-npx wrangler d1 create infotoday-db          # 记下 database_id
-npx wrangler r2 bucket create infotoday-articles
+npx wrangler d1 create tsutae-db          # 记下 database_id
+npx wrangler r2 bucket create tsutae-articles
 npx wrangler kv namespace create CONFIG_KV   # 记下 id
 ```
 
 把返回值填进 `wrangler.jsonc`：
 
 ```jsonc
-"d1_databases": [{ "binding": "DB", "database_name": "infotoday-db",
+"d1_databases": [{ "binding": "DB", "database_name": "tsutae-db",
                    "database_id": "<粘贴>", "migrations_dir": "migrations" }],
-"r2_buckets":   [{ "binding": "ARTICLES_BUCKET", "bucket_name": "infotoday-articles" }],
+"r2_buckets":   [{ "binding": "ARTICLES_BUCKET", "bucket_name": "tsutae-articles" }],
 "kv_namespaces":[{ "binding": "CONFIG_KV", "id": "<粘贴>" }]
 ```
 
@@ -51,7 +51,7 @@ GitHub → Settings → Developer settings → **OAuth Apps** → New OAuth App�
 
 | 字段 | 值 |
 | --- | --- |
-| Application name | 任意，例如 `InfoToday` |
+| Application name | 任意，例如 `Tsutae` |
 | Homepage URL | `https://<你的域名>` |
 | **Authorization callback URL** | `https://<你的域名>/auth/github/callback` |
 
@@ -116,7 +116,7 @@ npx wrangler kv key put SETUP_PASSWORD_HASH "<上一步输出的 SHA-256 十六�
 ## 5. 建表并部署
 
 ```bash
-npx wrangler d1 migrations apply infotoday-db --remote
+npx wrangler d1 migrations apply tsutae-db --remote
 npx wrangler deploy
 ```
 
@@ -143,7 +143,7 @@ npx wrangler deploy
    *此后只有这个数字 ID 对应的账号能登录，其他 GitHub 账号即使授权成功也会被拒绝。*
 4. **生成 TOTP**：生成 TOTP 密钥。页面显示二维码与明文密钥：
    - 扫码加入手机验证器；
-   - 复制明文密钥交给 Muse（见 `docs/AGENT-INTEGRATION.md`）。
+   - 复制明文密钥，保存到密码管理器（发布方式见 `docs/PUBLISHING-API.md`）。
    **此密钥只在这里完整展示一次**，请立即妥善保存。
 5. **验证 TOTP**：输入验证器当前的 6 位码。
 6. **时区与主题**：直接选择 UTC 偏移（如 `UTC+8`）与主题（浅色/深色/跟随系统），
@@ -165,7 +165,7 @@ curl -s https://<域名>/api/upload          # 接口自述（无需登录）
 curl -s -o /dev/null -w '%{http_code}\n' https://<域名>/api/articles
 ```
 
-用 Agent 上传第一篇（把 `<SECRET>` 换成初始化时复制的密钥）：
+用发布接口发表第一篇（把 `<SECRET>` 换成初始化时复制的密钥）：
 
 ```bash
 CODE=$(python3 - <<'PY'
@@ -180,7 +180,7 @@ PY
 )
 curl -s -X POST https://<域名>/api/upload \
   -H 'Content-Type: application/json' -H "X-TOTP-Code: $CODE" \
-  -H 'User-Agent: InfoToday-Agent/1.0' \
+  -H 'User-Agent: Tsutae-Publisher/1.0' \
   -d '{"title":"部署自检","content":"# 部署自检\n\n来源: [示例](https://example.com)"}'
 ```
 
@@ -192,7 +192,7 @@ curl -s -X POST https://<域名>/api/upload \
 
 ```bash
 cp .dev.vars.example .dev.vars      # 填入 ENCRYPTION_KEY 与 GitHub 凭据
-npx wrangler d1 migrations apply infotoday-db --local
+npx wrangler d1 migrations apply tsutae-db --local
 npm run dev
 ```
 
@@ -229,9 +229,9 @@ npm run check            # 类型检查 + 单元测试
 
 - **代码升级**：`npx wrangler deploy`。前端资源随 Worker 一起发布，无需单独清理缓存。
 - **数据库变更**：新增 `migrations/0002_xxx.sql`，然后
-  `npx wrangler d1 migrations apply infotoday-db --remote`。不要原地修改已应用的迁移文件。
+  `npx wrangler d1 migrations apply tsutae-db --remote`。不要原地修改已应用的迁移文件。
 - **回滚**：`npx wrangler rollback` 可回退 Worker 版本；D1 没有自动回滚，破坏性迁移前请先
-  `npx wrangler d1 export infotoday-db --remote --file backup.sql`。
+  `npx wrangler d1 export tsutae-db --remote --file backup.sql`。
 - **轮换 TOTP 密钥**：登录后 → 设置 → 重新生成 TOTP 密钥（需先用当前密钥确认身份，
   再用新密钥验证后才替换，旧密钥立即失效）。
 - **紧急登出**：设置 → 注销所有设备（会同时清除残留的向导会话）。

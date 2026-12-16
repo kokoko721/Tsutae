@@ -1,4 +1,4 @@
-/** Shared types for the InfoToday Worker. */
+/** Shared types for the Tsutae Worker. */
 
 export interface Env {
   /** Cloudflare D1 — authoritative state store. */
@@ -34,14 +34,40 @@ export interface Env {
 
 export type SetupStatus = 'UNINITIALIZED' | 'INITIALIZING' | 'INITIALIZED';
 export type ThemeMode = 'light' | 'dark' | 'system';
+/** Permission role. 'admin' is the built-in administrator level (gold seal);
+ *  everyone else is 'user' and may carry a custom level badge. */
+export type UserRole = 'admin' | 'user';
+
+/** Seal colours a custom user level can use. */
+export type LevelColor = 'green' | 'blue' | 'red' | 'pink';
+
+export interface UserLevel {
+  id: number;
+  name: string;
+  color: LevelColor;
+  user_count: number;
+  created_at: number;
+}
 
 export interface AuthorizedUser {
   id: number;
   github_id: string;
   username: string;
+  /** Display name; may repeat across accounts, never an identity. */
+  nickname: string | null;
+  role: UserRole;
+  /** Custom level badge, assigned by the administrator; null = ordinary. */
+  level_id: number | null;
+  level_name: string | null;
+  level_color: LevelColor | null;
   avatar_url: string | null;
+  banned_until: number | null;
+  ban_permanent: number;
   created_at: number;
 }
+
+/** Per-article visibility. 'default' follows the site-wide rule. */
+export type ArticleVisibility = 'default' | 'whitelist' | 'blacklist';
 
 export interface SessionRow {
   id: string;
@@ -62,6 +88,8 @@ export interface ArticleRecord {
   id: string;
   title: string;
   object_key: string;
+  visibility: ArticleVisibility;
+  comments_enabled: number;
   created_at: number;
 }
 

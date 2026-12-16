@@ -5,7 +5,7 @@ import v from '../.build-cjs/src/utils/validation.js';
 import c from '../.build-cjs/src/utils/crypto.js';
 import t from '../.build-cjs/src/utils/time.js';
 
-const { parseTotpCode, requireString, validateTheme, validateTimezone, validateArticleId, sanitizeTitle } = v;
+const { parseTotpCode, requireString, validateTheme, validateTimezone, validateArticleId, sanitizeTitle, validateNickname, validateBoolean, validateVisibility, validateUserIds, validateBanDays, validateComment, validateLevelName, validateLevelColor } = v;
 const { base32Encode, base32Decode, timingSafeEqual, base64Encode, base64Decode } = c;
 
 test('TOTP codes must be exactly six digits', () => {
@@ -80,4 +80,69 @@ test('timezone validation agrees with the archive formatter', () => {
   // an invalid zone must not silently change how times are rendered
   const parts = t.zonedParts(1765722600, '+08:00');
   assert.deepEqual([parts.hour, parts.minute], [t.zonedParts(1765722600, 'UTC').hour, 30]);
+});
+
+test('nicknames are trimmed, bounded and free of control characters', () => {
+  assert.equal(validateNickname('  千早AN  '), '千早AN');
+  assert.equal(validateNickname('a  b'), 'a b');
+  assert.equal(validateNickname('x'.repeat(30)).length, 30);
+  assert.throws(() => validateNickname(''), /must not be empty/);
+  assert.throws(() => validateNickname('   '), /must not be empty/);
+  assert.throws(() => validateNickname('x'.repeat(31)), /exceeds 30/);
+  assert.throws(() => validateNickname(42), /must be a string/);
+  assert.throws(() => validateNickname('a\u0007b'), /illegal characters/);
+});
+
+test('public access flag must be a real boolean', () => {
+  assert.equal(validateBoolean(true, 'public_access'), true);
+  assert.equal(validateBoolean(false, 'public_access'), false);
+  assert.throws(() => validateBoolean('true', 'public_access'), /must be a boolean/);
+  assert.throws(() => validateBoolean(1, 'public_access'), /must be a boolean/);
+});
+
+test('article visibility is whitelisted', () => {
+  for (const good of ['default', 'whitelist', 'blacklist']) assert.equal(validateVisibility(good), good);
+  for (const bad of ['public', 'private', '', null, 1]) {
+    assert.throws(() => validateVisibility(bad), /default, whitelist, blacklist/, String(bad));
+  }
+});
+
+test('black/white list ids are unique positive integers', () => {
+  assert.deepEqual(validateUserIds([3, 1, 3]), [3, 1]);
+  assert.deepEqual(validateUserIds([]), []);
+  assert.throws(() => validateUserIds('1'), /must be an array/);
+  assert.throws(() => validateUserIds([0]), /positive integer/);
+  assert.throws(() => validateUserIds([1.5]), /positive integer/);
+  assert.throws(() => validateUserIds(['2']), /positive integer/);
+});
+
+test('ban length is bounded days or permanent', () => {
+  assert.equal(validateBanDays(7), 7);
+  assert.equal(validateBanDays(null), null);
+  assert.throws(() => validateBanDays(0), /between 1 and 3650/);
+  assert.throws(() => validateBanDays('7'), /between 1 and 3650/);
+  assert.throws(() => validateBanDays(undefined), /between 1 and 3650/);
+});
+
+test('comments are trimmed, bounded, and plain text', () => {
+  assert.equal(validateComment('  写得好  '), '写得好');
+  assert.equal(validateComment('第一行\n第二行'), '第一行\n第二行');
+  assert.throws(() => validateComment('   '), /must not be empty/);
+  assert.throws(() => validateComment('x'.repeat(1001)), /exceeds 1000/);
+  assert.throws(() => validateComment(42), /must be a string/);
+});
+
+test('custom level name and seal colour', () => {
+  assert.equal(validateLevelName('  元老  '), '元老');
+  assert.throws(() => validateLevelName(''), /1-12/);
+  assert.throws(() => validateLevelName('x'.repeat(13)), /1-12/);
+  for (const c of ['green', 'blue', 'red', 'pink']) assert.equal(validateLevelColor(c), c);
+  assert.throws(() => validateLevelColor('gold'), /green, blue, red, pink/);
+});
+
+test('bidi and zero-width spoofing characters are refused in display text', () => {
+  assert.throws(() => validateNickname('abc\u202edef'), /illegal/);
+  assert.throws(() => validateNickname('a\u200bb'), /illegal/);
+  assert.throws(() => validateLevelName('元\u2066老'), /illegal/);
+  assert.throws(() => validateComment('回复 \u202e@admin'), /illegal/);
 });

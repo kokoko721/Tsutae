@@ -1,10 +1,8 @@
-# InfoToday
+# Tsutae
 
-InfoToday 是一个只给自己看的新闻阅读站，运行在 Cloudflare Workers 上。
+Tsutae 是一个运行在 Cloudflare Workers 上的个人博客。文章是 Markdown，通过发布接口发表；打开网站就能直接读最新一篇，旧文章会按年月日放进侧栏。
 
-它自己不抓新闻，也不做摘要。你可以让 AI Agent 或自己的脚本先把信息搜集、筛选、整理成 Markdown，再通过接口发到这里。之后打开网站，就能直接读最新一篇，旧文章会按年月日放进侧栏。
-
-适合这种用法：每天让 Agent 汇总你关心的新闻、论文、产品更新或行业动态，生成一篇文章推上来，你再像读一份私人报纸一样慢慢看。
+它可以只给自己看，也可以打开「访问无需登录」，让任何人都能进来读。界面借鉴 apple.com 及其附属网站（Newsroom、Apple ID / iCloud、Developer 文档）。
 
 ![桌面端浅色界面](docs/images/desktop-light.png)
 
@@ -19,17 +17,21 @@ InfoToday 是一个只给自己看的新闻阅读站，运行在 Cloudflare Work
 - 首页直接显示最新文章，没有分类、标签和信息流。
 - 侧栏按年、月、日归档，文章多了可以独立滚动；手机上是全高抽屉。
 - 只允许首次初始化时绑定的 GitHub 账号登录，没有注册功能。
-- Agent 上传时不用网站 Cookie，只需要用 TOTP 密钥生成当前 6 位动态码。
+- 设置里有「访问无需登录」开关：打开后任何人都能阅读，关闭则只有登录后能看（默认关闭）。游客在侧栏底部有「GitHub 登录」按钮。设置、发布等操作始终需要登录。
+- 设置里有「允许注册」开关（默认关闭）：打开后，其他人可以用 GitHub 账号登录并自动注册。普通用户只能改自己的昵称，站点设置和管理功能只有管理员能用。
+- 账号有昵称和用户层级：注册完成都是普通用户（没有花标）；管理员在「用户管理 → 用户层级」里可以新增自定义层级（自己起名字，图标颜色绿/蓝/红/粉可选），再到每个用户的详情里给用户设置层级。管理员是内置层级，金色花标，同时拥有管理权限。昵称可以在设置里点「编辑」修改，昵称可以重复。
+- 设置里有「文章管理」：可以删除文章，也可以给每篇文章设白名单（只有名单里的人能看）或黑名单（名单里的人看不到）。
+- 开启注册后设置里有「用户管理」：可以按 ID、用户名或昵称搜索用户，封锁（可选时长或永久）或彻底删除用户。
+- 设置里有「文章互动」开关（默认关闭）：开启后每篇文章底部出现评论与点赞，登录用户可以点赞、发表评论（评论显示昵称与身份花标，作者和管理员可删除）；评论区默认显示 3 条、展开看全部，评论本身也可以被点赞和回复，回复里再回复时正文前带灰色的「回复 @GitHub用户名」。每篇文章还可以在「文章管理」里单独关闭评论区。点赞与评论都存在 Cloudflare D1 里，由 Worker 提供接口，不依赖外部服务。
+- 发表文章不用网站 Cookie，只需要用 TOTP 密钥生成当前 6 位动态码。
 - Markdown 原文保存在私有 R2 中，文章索引和站点状态保存在 D1。
-- 标题可以在设置里改；时区直接选 UTC 偏移，例如 `UTC+8`；主题可以跟随系统，也可以固定浅色或深色。
+- 站点标题可以在设置里改；时区直接选 UTC 偏移，例如 `UTC+8`；主题可以跟随系统，也可以固定浅色或深色。
 - 设置改完立即生效，没有保存按钮。
 - 文章底部可以去更早或更新的一篇；只有在看旧文章时，中间才会出现“最新文章”。
 
-这是一个单人项目。它不负责搜集新闻，也不打算做成公开博客或多用户系统。
+## 怎么发表文章
 
-## Agent 怎么上传
-
-初始化完成后，Agent 需要三样东西：你的站点地址、初始化时生成的 TOTP 密钥，以及 [docs/AGENT-INTEGRATION.md](docs/AGENT-INTEGRATION.md) 里的请求格式。
+初始化完成后，发表需要三样东西：你的站点地址、初始化时生成的 TOTP 密钥，以及 [docs/PUBLISHING-API.md](docs/PUBLISHING-API.md) 里的请求格式。
 
 接口只接收标题和 Markdown 正文：
 
@@ -37,7 +39,7 @@ InfoToday 是一个只给自己看的新闻阅读站，运行在 Cloudflare Work
 POST /api/upload
 Content-Type: application/json
 X-TOTP-Code: 123456
-User-Agent: InfoToday-Agent/1.0
+User-Agent: Tsutae-Publisher/1.0
 ```
 
 ```json
@@ -50,11 +52,11 @@ User-Agent: InfoToday-Agent/1.0
 有两点容易踩坑：
 
 - 同一个 30 秒时间窗口只能成功上传一篇，这是防重放设计。
-- 请给请求设置一个能说明自身用途的 `User-Agent`，例如 `InfoToday-Agent/1.0`。直接使用某些 HTTP 库的默认标识，可能会被 Cloudflare 以 1010 错误拦下。
+- 请给请求设置一个能说明自身用途的 `User-Agent`，例如 `Tsutae-Publisher/1.0`。直接使用某些 HTTP 库的默认标识，可能会被 Cloudflare 以 1010 错误拦下。
 
 如果 Markdown 第一行的一级标题和 `title` 完全一样，阅读页不会把标题显示两遍。
 
-TOTP 密钥等同于写入权限。请放进密码管理器或 Agent 的密钥存储里，不要提交到 GitHub，也不要写进公开日志。
+TOTP 密钥等同于发表权限。请放进密码管理器里，不要提交到 GitHub，也不要写进公开日志。
 
 ## 从 Fork 到 Cloudflare 网页部署
 
@@ -77,12 +79,12 @@ TOTP 密钥等同于写入权限。请放进密码管理器或 Agent 的密钥�
 
 ### 2. 在 Cloudflare 创建 D1、R2 和 KV
 
-登录 Cloudflare，按下面的名字创建三个资源。名字保持一致，后面就不用改更多配置。
+登录 Cloudflare，按下面的名字创建三个资源。名字保持一致，后面就不用改更多配置。这些是内部资源名，沿用旧名是为了不影响已经部署的站点，和博客对外显示的名字无关。
 
 #### D1 数据库
 
 1. 打开 **Storage & Databases → D1 SQL Database**。
-2. 点 **Create Database**，名字填 `infotoday-db`，然后创建。
+2. 点 **Create Database**，名字填 `tsutae-db`，然后创建。
 3. 复制数据库的 **Database ID**，稍后要填进配置。
 4. 打开这个数据库的 **Console**（SQL 编辑器）。
 5. 回到 GitHub，打开 Fork 里的 `migrations/0001_initial.sql`，复制文件全部内容，粘贴到 Console 并执行。
@@ -92,7 +94,7 @@ TOTP 密钥等同于写入权限。请放进密码管理器或 Agent 的密钥�
 #### R2 存储桶
 
 1. 打开 **Storage & Databases → R2 Object Storage**。
-2. 点 **Create bucket**，名字填 `infotoday-articles`。
+2. 点 **Create bucket**，名字填 `tsutae-articles`。
 3. 位置和存储类型保持默认即可。
 
 不要开启公开访问，也不要启用 `r2.dev` 地址。文章正文只应该在登录后由 Worker 读取。
@@ -122,7 +124,7 @@ KV 里存的不是密码本身，而是它的 SHA-256。可以在 Cloudflare 页
 
 在 GitHub 打开 **Settings → Developer settings → OAuth Apps → New OAuth App**，填写：
 
-- **Application name**：`InfoToday`，或者你喜欢的名字
+- **Application name**：`Tsutae`，或者你喜欢的名字
 - **Homepage URL**：`https://news.example.com`
 - **Authorization callback URL**：`https://news.example.com/auth/github/callback`
 
@@ -140,7 +142,7 @@ Device Flow 不用开启。创建后记下 **Client ID**，再生成一个 **Cli
 - `REPLACE_WITH_YOUR_KV_NAMESPACE_ID` → KV 的 Namespace ID
 - `REPLACE_WITH_GITHUB_OAUTH_CLIENT_ID` → GitHub OAuth App 的 Client ID
 
-然后在配置上部加入正式域名。下面两项可以放在 `"name": "infotoday",` 后面：
+然后在配置上部加入正式域名。下面两项可以放在 `"name": "tsutae",` 后面：
 
 ```jsonc
 "workers_dev": false,
@@ -165,7 +167,7 @@ Device Flow 不用开启。创建后记下 **Client ID**，再生成一个 **Cli
 
 1. 打开 **Workers & Pages**。
 2. 点 **Create application**，选择 **GitHub**。
-3. 按提示授权 Cloudflare 的 GitHub App，并选择你 Fork 的 InfoToday 仓库。
+3. 按提示授权 Cloudflare 的 GitHub App，并选择你 Fork 的 Tsutae 仓库。
 4. 生产分支选 `main`。
 5. Root directory 保持 `/`。
 6. Build command 留空。
@@ -178,7 +180,7 @@ Cloudflare 会自己安装依赖并部署 Worker、前端文件、D1/R2/KV 绑�
 
 ### 7. 在 Cloudflare 填两个 Secret
 
-打开刚部署的 `infotoday` Worker，进入 **Settings → Variables and Secrets**，添加两个类型为 **Secret** 的值。
+打开刚部署的 `tsutae` Worker，进入 **Settings → Variables and Secrets**，添加两个类型为 **Secret** 的值。
 
 第一个：
 
@@ -201,7 +203,7 @@ btoa(String.fromCharCode(...crypto.getRandomValues(new Uint8Array(32))))
 
 1. 如果设置了初始化密码，先输入它。
 2. 前往 GitHub 授权，绑定以后唯一能登录的账号。
-3. 生成 TOTP 密钥，用验证器扫码，并把明文密钥保存到密码管理器或 Agent 的密钥存储里。
+3. 生成 TOTP 密钥，用验证器扫码，并把明文密钥保存到密码管理器里。
 4. 输入验证器当前的 6 位动态码。
 5. 选择 UTC 时区和主题，完成初始化。
 
@@ -209,7 +211,7 @@ btoa(String.fromCharCode(...crypto.getRandomValues(new Uint8Array(32))))
 
 ### 9. 上传第一篇
 
-把站点地址和 TOTP 密钥安全地交给你的 Agent，并让它阅读 [docs/AGENT-INTEGRATION.md](docs/AGENT-INTEGRATION.md)。上传成功后刷新网站，最新文章会直接出现在首页，侧栏里也会出现对应日期。
+按 [docs/PUBLISHING-API.md](docs/PUBLISHING-API.md) 的格式发表第一篇。发表成功后刷新网站，最新文章会直接出现在首页，侧栏里也会出现对应日期。
 
 以后你往 Fork 的 `main` 分支提交代码，Cloudflare 会自动重新部署。普通代码更新不用再碰 D1、R2、KV 和 Secret；只有出现新的数据库迁移文件时，才需要先在 D1 Console 执行那份新迁移。
 
@@ -218,7 +220,7 @@ btoa(String.fromCharCode(...crypto.getRandomValues(new Uint8Array(32))))
 如果你更习惯命令行，仓库里也保留了原来的部署手册：
 
 - [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md)：Wrangler 部署、环境变量和故障排查
-- [docs/AGENT-INTEGRATION.md](docs/AGENT-INTEGRATION.md)：Agent 上传接口、Python/Node.js/curl 示例和错误码
+- [docs/PUBLISHING-API.md](docs/PUBLISHING-API.md)：发布接口、Python/Node.js/curl 示例和错误码
 
 本地检查：
 

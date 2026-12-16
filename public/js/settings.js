@@ -1,21 +1,436 @@
 /**
- * Settings modal: preferences, bound GitHub account, TOTP rotation, sign out.
+ * Settings modal, in iOS Settings levels: the home level (account with
+ * nickname + role seal, site preferences, public access, registration),
+ * then article management and user management as pushed levels with a
+ * back button. Site-wide controls are administrator-only; a regular
+ * account sees its own account row and sign-out.
  */
 
-import { api } from './api.js';
-import { renderQr, copyText } from './qr.js';
-import { applySiteTitle, applyTheme, fillTimezoneSelect, notify } from './ui.js';
+import { api } from './api.js?v=20261216c';
+import { renderQr, copyText } from './qr.js?v=20261216c';
+import { applySiteTitle, applyTheme, fillTimezoneSelect, notify } from './ui.js?v=20261216c';
 
 const $ = (id) => document.getElementById(id);
 let stagedSecret = null;
 let bound = false;
+let account = null;
+let isAdmin = false;
+let savedCallback = null;
+let level = 'home';
+let backTo = null;
+let articlesCache = [];
+let usersCache = [];
+let currentArticle = null;
+let currentUser = null;
+let levelsCache = [];
+let currentLevel = null;
+let levelColor = 'blue';
+
+function escapeHtml(text) {
+  return String(text).replace(/[&<>"']/g, (c) => ({
+    '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;',
+  }[c]));
+}
+
+/** Nickname with its level seal (gold administrator, custom colour for a
+ *  custom level, none for an ordinary user), @handle underneath. */
+function paintAccount() {
+  if (!account) return;
+  $('set-nickname').textContent = account.nickname || account.username;
+  $('set-username').textContent = `@${account.username}`;
+  const badge = $('set-role-badge');
+  if (account.level) {
+    badge.className = `role-badge ${account.level.color}`;
+    $('set-role-label').textContent = account.level.name;
+    badge.hidden = false;
+  } else {
+    badge.hidden = true;
+  }
+}
+
+function setNicknameEditing(editing) {
+  $('account-name-line').hidden = editing;
+  $('nickname-form').hidden = !editing;
+  $('btn-edit-nickname').hidden = editing;
+  $('btn-save-nickname').hidden = !editing;
+  $('btn-cancel-nickname').hidden = !editing;
+  if (editing) {
+    const input = $('set-nickname-input');
+    input.value = account?.nickname || account?.username || '';
+    input.focus();
+    input.select();
+  }
+}
+
+function paintSwitch(id, on) {
+  $(id)?.setAttribute('aria-checked', String(Boolean(on)));
+}
+
+const SEAL_SVG =
+  '<svg class="role-seal" width="18" height="18" viewBox="0 0 24 24" aria-hidden="true">' +
+  '<path d="M12 1.6l2.4 1.9 3-.6 1.2 2.8 2.8 1.2-.6 3 1.9 2.4-1.9 2.4.6 3-2.8 1.2-1.2 2.8-3-.6-2.4 1.9-2.4-1.9-3 .6-1.2-2.8-2.8-1.2.6-3L1.3 12l1.9-2.4-.6-3 2.8-1.2 1.2-2.8 3 .6z" fill="currentColor"/>' +
+  '<path d="M8.6 12.4l2.3 2.3 4.5-4.9" fill="none" stroke="#fff" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+const CHEVRON_SVG =
+  '<svg class="row-chevron" width="8" height="14" viewBox="0 0 8 14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M1.5 1.5 6.5 7l-5 5.5"/></svg>';
+
+function levelBadgeHtml(user, mini = false) {
+  if (!user.level) return '';
+  return `<span class="role-badge ${user.level.color}${mini ? ' mini' : ''}">${SEAL_SVG}<span>${escapeHtml(user.level.name)}</span></span>`;
+}
+
+function el(tag, className, text) {
+  const node = document.createElement(tag);
+  if (className) node.className = className;
+  if (text !== undefined) node.textContent = text;
+  return node;
+}
+
+function formatDate(unixSeconds) {
+  return new Intl.DateTimeFormat('zh-CN', { year: 'numeric', month: 'long', day: 'numeric' })
+    .format(new Date(unixSeconds * 1000));
+}
+
+// ---------------------------------------------------------------- levels
+const LEVELS = {
+  home: { panel: 'panel-home', title: '设置' },
+  articles: { panel: 'panel-articles', title: '文章管理', back: 'home', backLabel: '设置' },
+  article: { panel: 'panel-article', title: '文章', back: 'articles', backLabel: '文章管理' },
+  users: { panel: 'panel-users', title: '用户管理', back: 'home', backLabel: '设置' },
+  user: { panel: 'panel-user', title: '用户', back: 'users', backLabel: '用户管理' },
+  levels: { panel: 'panel-levels', title: '用户层级', back: 'users', backLabel: '用户管理' },
+  level: { panel: 'panel-level', title: '层级', back: 'levels', backLabel: '用户层级' },
+};
+
+function showLevel(name) {
+  level = name;
+  const meta = LEVELS[name];
+  backTo = meta.back ?? null;
+  for (const [key, value] of Object.entries(LEVELS)) {
+    $(value.panel).hidden = key !== name;
+  }
+  $('settings-title').textContent = meta.title;
+  $('btn-settings-back').hidden = !backTo;
+  $('settings-back-label').textContent = meta.backLabel ?? '设置';
+  document.querySelector('.modal-head')?.classList.toggle('has-back', Boolean(backTo));
+  $('modal-settings').scrollTop = 0;
+}
+
+// ------------------------------------------------------- article levels
+const VISIBILITY_LABELS = { default: '跟随站点设置', whitelist: '白名单', blacklist: '黑名单' };
+const VISIBILITY_HINTS = {
+  default: '按站点规则：开启「访问无需登录」时任何人可看，否则登录后可看。',
+  whitelist: '只有你和下面勾选的用户可以看这篇文章，其他人连标题都看不到。',
+  blacklist: '下面勾选的用户看不到这篇文章；未登录的游客也看不到，其他登录用户可以看。',
+};
+
+let articleSearchTimer = null;
+async function loadArticles() {
+  const q = encodeURIComponent($('article-search')?.value.trim() ?? '');
+  const res = await api.get(`/api/admin/articles?limit=200&q=${q}`);
+  articlesCache = res.items ?? [];
+  paintArticles();
+}
+
+function paintArticles() {
+  const query = $('article-search').value.trim().toLowerCase();
+  const list = $('article-list');
+  list.replaceChildren();
+  const items = articlesCache.filter((a) => !query || a.title.toLowerCase().includes(query));
+  $('article-list-empty').hidden = items.length > 0;
+  list.hidden = items.length === 0;
+  for (const article of items) {
+    const row = el('button', 'list-row');
+    row.type = 'button';
+    const main = el('span', 'list-main');
+    const title = el('span', 'list-title');
+    title.append(el('span', 'name', article.title));
+    const scope = article.visibility === 'default'
+      ? VISIBILITY_LABELS.default
+      : `${VISIBILITY_LABELS[article.visibility]} · ${article.acl_count} 人`;
+    const counts = (article.like_count || article.comment_count)
+      ? ` · ${article.like_count ?? 0} 赞 · ${article.comment_count ?? 0} 评论`
+      : '';
+    main.append(title, el('span', 'list-sub', `${formatDate(article.created_at)} · ${scope}${counts}`));
+    row.append(main);
+    row.insertAdjacentHTML('beforeend', CHEVRON_SVG);
+    row.addEventListener('click', () => openArticle(article.id));
+    list.append(row);
+  }
+}
+
+async function openArticle(id) {
+  try {
+    const [detail, users] = await Promise.all([
+      api.get(`/api/admin/articles/${encodeURIComponent(id)}`),
+      api.get('/api/admin/users?limit=200'),
+    ]);
+    currentArticle = detail.article;
+    usersCache = users.users ?? [];
+    paintArticleDetail();
+    showLevel('article');
+  } catch (error) {
+    notify(error.message, 'error');
+  }
+}
+
+function paintArticleDetail() {
+  const article = currentArticle;
+  $('article-detail-title').textContent = article.title;
+  $('article-detail-meta').textContent =
+    `${formatDate(article.created_at)} · ${article.like_count ?? 0} 个赞 · ${article.comment_count ?? 0} 条评论`;
+  paintSwitch('article-comments-switch', article.comments_enabled);
+  for (const btn of document.querySelectorAll('#visibility-options .check-row')) {
+    btn.classList.toggle('selected', btn.dataset.visibility === article.visibility);
+  }
+  $('visibility-hint').textContent = VISIBILITY_HINTS[article.visibility];
+  $('delete-article-confirm').hidden = true;
+  $('btn-delete-article').hidden = false;
+
+  const list = $('acl-user-list');
+  const showList = article.visibility !== 'default';
+  $('acl-search-row').hidden = !showList;
+  list.hidden = !showList;
+  list.replaceChildren();
+  if (!showList) return;
+  const chosen = new Set(article.user_ids);
+  for (const user of usersCache) {
+    if (user.role === 'admin') continue;
+    const row = el('button', `list-row${chosen.has(user.id) ? ' selected' : ''}`);
+    row.type = 'button';
+    if (user.avatar_url) {
+      const img = el('img');
+      img.src = user.avatar_url;
+      img.alt = '';
+      row.append(img);
+    }
+    const main = el('span', 'list-main');
+    const title = el('span', 'list-title');
+    title.append(el('span', 'name', user.nickname || user.username));
+    title.insertAdjacentHTML('beforeend', levelBadgeHtml(user, true));
+    main.append(title, el('span', 'list-sub', `@${user.username} · ID ${user.id}`));
+    const check = el('span', 'acl-check');
+    check.innerHTML =
+      '<svg width="13" height="10" viewBox="0 0 17 13" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M1.5 7 6 11.5 15.5 1.5"/></svg>';
+    row.append(main, check);
+    row.addEventListener('click', async () => {
+      const next = new Set(currentArticle.user_ids);
+      if (next.has(user.id)) next.delete(user.id);
+      else next.add(user.id);
+      await saveArticleAccess(currentArticle.visibility, [...next]);
+    });
+    list.append(row);
+  }
+  if (list.childElementCount === 0) {
+    list.append(el('p', 'panel-empty', '还没有注册用户。开启「允许注册」后，用户会出现在这里。'));
+  }
+}
+
+async function saveArticleAccess(visibility, userIds) {
+  try {
+    const res = await api.patch(`/api/admin/articles/${encodeURIComponent(currentArticle.id)}`, {
+      visibility,
+      user_ids: userIds,
+    });
+    currentArticle = { ...currentArticle, visibility: res.article.visibility, user_ids: res.article.user_ids };
+    paintArticleDetail();
+    savedCallback?.({ articles_changed: true });
+  } catch (error) {
+    notify(error.message, 'error');
+    paintArticleDetail();
+  }
+}
+
+// ---------------------------------------------------------- user levels
+const levelLabel = (user) => user.level?.name ?? '普通用户';
+
+function banStatusText(user) {
+  if (!user.banned) return '正常';
+  if (user.ban_permanent) return '永久封锁';
+  return `封锁至 ${formatDate(user.banned_until)}`;
+}
+
+async function loadUsers() {
+  const q = encodeURIComponent($('user-search').value.trim());
+  const res = await api.get(`/api/admin/users?limit=200&q=${q}`);
+  usersCache = res.users ?? [];
+  paintUsers();
+}
+
+function paintUsers() {
+  const list = $('user-list');
+  list.replaceChildren();
+  $('user-list-empty').hidden = usersCache.length > 0;
+  list.hidden = usersCache.length === 0;
+  for (const user of usersCache) {
+    const row = el('button', 'list-row');
+    row.type = 'button';
+    if (user.avatar_url) {
+      const img = el('img');
+      img.src = user.avatar_url;
+      img.alt = '';
+      row.append(img);
+    }
+    const main = el('span', 'list-main');
+    const title = el('span', 'list-title');
+    title.append(el('span', 'name', user.nickname || user.username));
+    title.insertAdjacentHTML('beforeend', levelBadgeHtml(user, true));
+    const sub = el('span', 'list-sub');
+    sub.textContent = `@${user.username} · ID ${user.id}`;
+    if (user.banned) {
+      const banned = el('span', 'banned', ` · ${banStatusText(user)}`);
+      sub.append(banned);
+    }
+    main.append(title, sub);
+    row.append(main);
+    row.insertAdjacentHTML('beforeend', CHEVRON_SVG);
+    row.addEventListener('click', async () => {
+      currentUser = user;
+      try { await loadLevels(); } catch { /* options still show built-ins */ }
+      paintUserDetail();
+      showLevel('user');
+    });
+    list.append(row);
+  }
+}
+
+async function loadLevels() {
+  const res = await api.get('/api/admin/levels');
+  levelsCache = res.levels ?? [];
+  return levelsCache;
+}
+
+function paintLevelOptions() {
+  const box = $('level-options');
+  box.replaceChildren();
+  const user = currentUser;
+  const isSelf = account && user.username === account.username;
+  const options = [
+    { value: 'user', name: '普通用户', color: null, selected: user.role !== 'admin' && !user.level },
+    ...levelsCache.map((l) => ({
+      value: l.id,
+      name: l.name,
+      color: l.color,
+      selected: user.level?.id === l.id,
+    })),
+    { value: 'admin', name: '管理员', color: 'gold', selected: user.role === 'admin' },
+  ];
+  for (const option of options) {
+    const row = el('button', `check-row${option.selected ? ' selected' : ''}`);
+    row.type = 'button';
+    const label = el('span', `check-main level-check-label ${option.color ?? ''}`);
+    if (option.color) label.innerHTML = SEAL_SVG;
+    label.append(document.createTextNode(option.name));
+    row.append(label);
+    row.disabled = Boolean(isSelf);
+    row.addEventListener('click', async () => {
+      if (option.selected) return;
+      try {
+        const res = await api.patch(`/api/admin/users/${user.id}/level`, { level: option.value });
+        currentUser = res.user;
+        paintUserDetail();
+        notify(`已设为${option.name}。`, 'ok');
+      } catch (error) {
+        notify(error.message, 'error');
+      }
+    });
+    box.append(row);
+  }
+  $('level-options-hint').textContent = isSelf
+    ? '不能修改自己的层级。'
+    : '注册的用户默认是普通用户。自定义层级在「用户管理 → 用户层级」里新增；设为管理员会同时给予管理员权限。';
+}
+
+function paintLevels() {
+  const list = $('level-list');
+  list.replaceChildren();
+  $('level-list-empty').hidden = levelsCache.length > 0;
+  list.hidden = levelsCache.length === 0;
+  for (const level of levelsCache) {
+    const row = el('button', 'list-row');
+    row.type = 'button';
+    const main = el('span', 'list-main');
+    const title = el('span', 'list-title');
+    title.insertAdjacentHTML(
+      'beforeend',
+      `<span class="role-badge ${level.color} mini">${SEAL_SVG}<span>${escapeHtml(level.name)}</span></span>`
+    );
+    main.append(title, el('span', 'list-sub', `${level.user_count} 位用户`));
+    row.append(main);
+    row.insertAdjacentHTML('beforeend', CHEVRON_SVG);
+    row.addEventListener('click', () => openLevel(level));
+    list.append(row);
+  }
+}
+
+const LEVEL_COLORS = ['green', 'blue', 'red', 'pink'];
+
+function openLevel(level) {
+  currentLevel = level;
+  levelColor = level?.color ?? 'blue';
+  $('level-name-input').value = level?.name ?? '';
+  $('level-delete-block').hidden = !level;
+  $('delete-level-confirm').hidden = true;
+  $('btn-delete-level').hidden = false;
+  paintLevelColors();
+  showLevel('level');
+  if (!level) setTimeout(() => $('level-name-input').focus(), 60);
+}
+
+function paintLevelColors() {
+  const box = $('level-colors');
+  box.replaceChildren();
+  for (const color of LEVEL_COLORS) {
+    const btn = el('button', `level-color-btn ${color}${color === levelColor ? ' selected' : ''}`);
+    btn.type = 'button';
+    btn.setAttribute('aria-label', `图标颜色 ${color}`);
+    btn.innerHTML = SEAL_SVG;
+    btn.addEventListener('click', () => {
+      levelColor = color;
+      paintLevelColors();
+    });
+    box.append(btn);
+  }
+}
+
+function paintUserDetail() {
+  const user = currentUser;
+  const avatar = $('user-detail-avatar');
+  if (user.avatar_url) {
+    avatar.src = user.avatar_url;
+    avatar.hidden = false;
+  } else {
+    avatar.hidden = true;
+  }
+  $('user-detail-nickname').textContent = user.nickname || user.username;
+  const badge = $('user-detail-badge');
+  if (user.level) {
+    badge.className = `role-badge ${user.level.color}`;
+    badge.innerHTML = `${SEAL_SVG}<span>${escapeHtml(user.level.name)}</span>`;
+    badge.hidden = false;
+  } else {
+    badge.hidden = true;
+  }
+  $('user-detail-username').textContent = `@${user.username}`;
+  $('user-detail-id').textContent = String(user.id);
+  $('user-detail-github-id').textContent = user.github_id;
+  $('user-detail-role').textContent = levelLabel(user);
+  const status = $('user-detail-status');
+  status.textContent = banStatusText(user);
+  status.classList.toggle('banned', Boolean(user.banned));
+  paintLevelOptions();
+  $('btn-unban-user').hidden = !user.banned;
+  $('delete-user-confirm').hidden = true;
+  $('btn-delete-user').hidden = false;
+}
 
 export function openSettings(onSaved) {
   const modal = $('modal-settings');
   if (!modal) return;
+  savedCallback = onSaved;
   fillTimezoneSelect($('set-tz'), $('set-tz')?.value || 'Etc/GMT-8');
   modal.hidden = false;
   document.body.classList.add('modal-open');
+  showLevel('home');
   refresh(onSaved);
 }
 
@@ -24,12 +439,20 @@ export function closeSettings() {
   if (!modal) return;
   modal.hidden = true;
   document.body.classList.remove('modal-open');
+  // A staged rotation secret must not linger in the DOM after closing.
+  stagedSecret = null;
+  const secretEl = $('rotate-secret');
+  if (secretEl) secretEl.textContent = '';
+  $('rotate-qr')?.replaceChildren();
+  $('rotate-result')?.setAttribute('hidden', '');
 }
 
 async function refresh(onSaved) {
   try {
     const res = await api.get('/api/settings');
-    $('set-username').textContent = `@${res.account.username}`;
+    account = res.account;
+    paintAccount();
+    setNicknameEditing(false);
     const avatar = $('set-avatar');
     if (res.account.avatar_url) {
       avatar.src = '/api/avatar';
@@ -37,12 +460,26 @@ async function refresh(onSaved) {
     } else {
       avatar.hidden = true;
     }
-    $('set-title').value = res.settings.site_name ?? 'InfoToday';
+    $('set-title').value = res.settings.site_name ?? 'Tsutae';
     fillTimezoneSelect($('set-tz'), res.settings.timezone);
     $('set-theme').value = res.settings.theme;
-    $('rotate-idle').hidden = Boolean(res.totp.rotation_pending);
-    $('rotate-flow').hidden = !res.totp.rotation_pending;
-    if (!res.totp.rotation_pending) resetRotationUi();
+    paintSwitch('set-public-access', res.settings.public_access);
+    paintSwitch('set-allow-registration', res.settings.allow_registration);
+    paintSwitch('set-interactions', res.settings.interactions_enabled);
+    isAdmin = Boolean(res.is_admin);
+    // Site-wide controls and management are the administrator's alone.
+    $('site-settings-block').hidden = !isAdmin;
+    $('admin-section').hidden = !isAdmin;
+    $('publish-key-block').hidden = !isAdmin;
+    $('btn-signout-all').hidden = !isAdmin;
+    // User management appears once registration is open — and stays while
+    // registered accounts exist, so bans can still be lifted afterwards.
+    $('row-user-management').hidden = !(res.settings.allow_registration || res.user_count > 1);
+    if (res.totp) {
+      $('rotate-idle').hidden = Boolean(res.totp.rotation_pending);
+      $('rotate-flow').hidden = !res.totp.rotation_pending;
+      if (!res.totp.rotation_pending) resetRotationUi();
+    }
     void onSaved;
     void res;
   } catch (error) {
@@ -68,7 +505,12 @@ export function bindSettingsEvents({ onSaved, onSignedOut }) {
     if (event.target?.id === 'modal-settings') closeSettings();
   });
   document.addEventListener('keydown', (event) => {
-    if (event.key === 'Escape') closeSettings();
+    if (event.key !== 'Escape' || $('modal-settings').hidden) return;
+    if (level !== 'home' && backTo) showLevel(backTo);
+    else closeSettings();
+  });
+  $('btn-settings-back')?.addEventListener('click', () => {
+    if (backTo) showLevel(backTo);
   });
 
   // Preferences apply immediately; there is no save button.
@@ -100,6 +542,219 @@ export function bindSettingsEvents({ onSaved, onSignedOut }) {
   $('set-theme')?.addEventListener('change', (event) => {
     applyTheme(event.target.value);
     patchPreferences({ theme: event.target.value });
+  });
+  for (const [id, key] of [
+    ['set-public-access', 'public_access'],
+    ['set-allow-registration', 'allow_registration'],
+    ['set-interactions', 'interactions_enabled'],
+  ]) {
+    $(id)?.addEventListener('click', (event) => {
+      const next = event.currentTarget.getAttribute('aria-checked') !== 'true';
+      paintSwitch(id, next);
+      patchPreferences({ [key]: next });
+      if (key === 'allow_registration' && next) $('row-user-management').hidden = false;
+    });
+  }
+
+  // Article management level
+  $('row-article-management')?.addEventListener('click', async () => {
+    showLevel('articles');
+    try {
+      await loadArticles();
+    } catch (error) {
+      notify(error.message, 'error');
+    }
+  });
+  let aclSearchTimer = null;
+  $('acl-user-search')?.addEventListener('input', () => {
+    clearTimeout(aclSearchTimer);
+    aclSearchTimer = setTimeout(async () => {
+      try {
+        const q = encodeURIComponent($('acl-user-search').value.trim());
+        const res = await api.get(`/api/admin/users?limit=200&q=${q}`);
+        usersCache = res.users ?? [];
+        paintArticleDetail();
+      } catch { /* keep current list */ }
+    }, 250);
+  });
+  $('article-search')?.addEventListener('input', () => {
+    paintArticles();
+    clearTimeout(articleSearchTimer);
+    articleSearchTimer = setTimeout(() => loadArticles().catch(() => {}), 250);
+  });
+  for (const btn of document.querySelectorAll('#visibility-options .check-row')) {
+    btn.addEventListener('click', () => {
+      if (!currentArticle || btn.dataset.visibility === currentArticle.visibility) return;
+      saveArticleAccess(btn.dataset.visibility, currentArticle.user_ids);
+    });
+  }
+  $('article-comments-switch')?.addEventListener('click', async (event) => {
+    if (!currentArticle) return;
+    const next = event.currentTarget.getAttribute('aria-checked') !== 'true';
+    paintSwitch('article-comments-switch', next);
+    try {
+      const res = await api.patch(`/api/admin/articles/${encodeURIComponent(currentArticle.id)}`, {
+        comments_enabled: next,
+      });
+      currentArticle.comments_enabled = res.article.comments_enabled;
+      notify(next ? '评论区已开启。' : '评论区已关闭。', 'ok');
+      savedCallback?.({ articles_changed: true });
+    } catch (error) {
+      paintSwitch('article-comments-switch', !next);
+      notify(error.message, 'error');
+    }
+  });
+  $('btn-delete-article')?.addEventListener('click', () => {
+    $('btn-delete-article').hidden = true;
+    $('delete-article-confirm').hidden = false;
+  });
+  $('btn-cancel-delete-article')?.addEventListener('click', () => {
+    $('delete-article-confirm').hidden = true;
+    $('btn-delete-article').hidden = false;
+  });
+  $('btn-confirm-delete-article')?.addEventListener('click', async () => {
+    try {
+      await api.delete(`/api/admin/articles/${encodeURIComponent(currentArticle.id)}`);
+      notify('文章已删除。', 'ok');
+      savedCallback?.({ articles_changed: true });
+      showLevel('articles');
+      await loadArticles();
+    } catch (error) {
+      notify(error.message, 'error');
+    }
+  });
+
+  // User management level
+  $('row-user-management')?.addEventListener('click', async () => {
+    showLevel('users');
+    try {
+      await loadUsers();
+    } catch (error) {
+      notify(error.message, 'error');
+    }
+  });
+  $('row-level-management')?.addEventListener('click', async () => {
+    showLevel('levels');
+    try {
+      await loadLevels();
+      paintLevels();
+    } catch (error) {
+      notify(error.message, 'error');
+    }
+  });
+  $('btn-new-level')?.addEventListener('click', () => openLevel(null));
+  $('btn-save-level')?.addEventListener('click', async () => {
+    const name = $('level-name-input').value.trim();
+    if (!name) {
+      notify('先给层级起个名字。', 'error');
+      return;
+    }
+    try {
+      if (currentLevel) {
+        await api.patch(`/api/admin/levels/${currentLevel.id}`, { name, color: levelColor });
+        notify('层级已保存。', 'ok');
+      } else {
+        await api.post('/api/admin/levels', { name, color: levelColor });
+        notify('层级已新增。', 'ok');
+      }
+      await loadLevels();
+      paintLevels();
+      showLevel('levels');
+    } catch (error) {
+      notify(error.message, 'error');
+    }
+  });
+  $('btn-delete-level')?.addEventListener('click', () => {
+    $('btn-delete-level').hidden = true;
+    $('delete-level-confirm').hidden = false;
+  });
+  $('btn-cancel-delete-level')?.addEventListener('click', () => {
+    $('delete-level-confirm').hidden = true;
+    $('btn-delete-level').hidden = false;
+  });
+  $('btn-confirm-delete-level')?.addEventListener('click', async () => {
+    try {
+      await api.delete(`/api/admin/levels/${currentLevel.id}`);
+      notify('层级已删除，成员变回普通用户。', 'ok');
+      await loadLevels();
+      paintLevels();
+      showLevel('levels');
+    } catch (error) {
+      notify(error.message, 'error');
+    }
+  });
+  let userSearchTimer = null;
+  $('user-search')?.addEventListener('input', () => {
+    clearTimeout(userSearchTimer);
+    userSearchTimer = setTimeout(() => loadUsers().catch((e) => notify(e.message, 'error')), 250);
+  });
+  for (const btn of document.querySelectorAll('#ban-options [data-ban-days]')) {
+    btn.addEventListener('click', async () => {
+      const raw = btn.dataset.banDays;
+      const days = raw === 'permanent' ? null : Number.parseInt(raw, 10);
+      if (days === null && !window.confirm(`永久封锁 @${currentUser.username}？`)) return;
+      try {
+        const res = await api.post(`/api/admin/users/${currentUser.id}/ban`, { days });
+        currentUser = res.user;
+        paintUserDetail();
+        notify(days === null ? '已永久封锁。' : `已封锁 ${days} 天。`, 'ok');
+      } catch (error) {
+        notify(error.message, 'error');
+      }
+    });
+  }
+  $('btn-unban-user')?.addEventListener('click', async () => {
+    try {
+      const res = await api.post(`/api/admin/users/${currentUser.id}/unban`, {});
+      currentUser = res.user;
+      paintUserDetail();
+      notify('已解除封锁。', 'ok');
+    } catch (error) {
+      notify(error.message, 'error');
+    }
+  });
+  $('btn-delete-user')?.addEventListener('click', () => {
+    $('btn-delete-user').hidden = true;
+    $('delete-user-confirm').hidden = false;
+  });
+  $('btn-cancel-delete-user')?.addEventListener('click', () => {
+    $('delete-user-confirm').hidden = true;
+    $('btn-delete-user').hidden = false;
+  });
+  $('btn-confirm-delete-user')?.addEventListener('click', async () => {
+    try {
+      await api.delete(`/api/admin/users/${currentUser.id}`);
+      notify('用户已删除。', 'ok');
+      showLevel('users');
+      await loadUsers();
+    } catch (error) {
+      notify(error.message, 'error');
+    }
+  });
+
+  // Nickname editing happens in place, on the name line itself.
+  async function saveNickname() {
+    const nickname = $('set-nickname-input').value.trim();
+    if (!nickname) {
+      notify('昵称不能为空。', 'error');
+      return;
+    }
+    try {
+      const res = await api.patch('/api/me', { nickname });
+      account = { ...account, nickname: res.user.nickname, role: res.user.role };
+      paintAccount();
+      setNicknameEditing(false);
+      notify('昵称已更新。', 'ok');
+    } catch (error) {
+      notify(error.message, 'error');
+    }
+  }
+  $('btn-edit-nickname')?.addEventListener('click', () => setNicknameEditing(true));
+  $('btn-cancel-nickname')?.addEventListener('click', () => setNicknameEditing(false));
+  $('btn-save-nickname')?.addEventListener('click', saveNickname);
+  $('nickname-form')?.addEventListener('submit', (event) => {
+    event.preventDefault();
+    saveNickname();
   });
 
   $('btn-rotate-totp')?.addEventListener('click', () => {

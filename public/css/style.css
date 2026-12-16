@@ -1,5 +1,5 @@
 /* ==========================================================================
-   InfoToday
+   Tsutae
 
    Visual language follows apple.com and its sibling sites (Newsroom for the
    article column, Apple ID / iCloud for sign-in, settings and the loading
@@ -232,13 +232,13 @@ code, pre, .mono { font-family: var(--mono); letter-spacing: 0; }
   width: min(360px, 100%);
   margin: 0 auto;
   display: grid;
-  gap: 0;
+  gap: 24px;
   justify-items: center;
   padding-bottom: 6vh;
 }
-.login-lock { color: var(--fg-tertiary); margin-bottom: 38px; }
+.login-lock { color: var(--fg-tertiary); }
 .login-card .btn.primary { width: 100%; justify-content: center; font-size: 17px; padding: 13px 24px; }
-.login-card .error-text { margin: 20px 0 0; }
+.login-card .error-text { margin: 0; }
 
 .brand-title { font-size: 40px; line-height: 1.1; letter-spacing: 0; margin: 0; }
 .brand-title.small {
@@ -326,7 +326,7 @@ a.brand-title:hover { text-decoration: none; }
 
 /* One button in two places. Closed, it sits where it always did at the
    top bar's left; opening the archive carries it across with the sidebar
-   to the right end of the sidebar's own header row, level with InfoToday. */
+   to the right end of the sidebar's own header row, level with the site title. */
 .archive-toggle {
   position: fixed;
   top: calc((var(--nav-h) - 44px) / 2);
@@ -367,7 +367,7 @@ a.brand-title:hover { text-decoration: none; }
   #view-app.archive-open .reader { margin-left: var(--sidebar-w); }
 }
 
-/* Same height and same centre line as the top bar, so InfoToday and the
+/* Same height and same centre line as the top bar, so the site title and the
    toggle that lands at its right end read as one row. The right padding
    is the room that button arrives in. */
 .sidebar-head {
@@ -403,9 +403,12 @@ a.brand-title:hover { text-decoration: none; }
 .sidebar-footer {
   flex: none;
   display: flex;
-  justify-content: flex-end;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
   padding: 12px 18px calc(20px + env(safe-area-inset-bottom));
 }
+.sidebar-footer .settings-btn { margin-left: auto; }
 .settings-btn {
   border: 0;
   background: var(--fill);
@@ -421,6 +424,23 @@ a.brand-title:hover { text-decoration: none; }
 }
 .settings-btn:hover { background: var(--fill-hover); }
 .settings-btn svg { display: block; }
+/* Guest reading: the GitHub sign-in pill sits left of where the owner's
+   settings gear is, so a visitor always has a way in. */
+.github-login-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  background: var(--fill);
+  color: var(--fg);
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 1.3;
+  padding: 10px 16px;
+  border-radius: 980px;
+  transition: background .2s ease;
+}
+.github-login-btn:hover { background: var(--fill-hover); text-decoration: none; }
+.github-login-btn svg { display: block; flex: none; }
 
 /* ---------------------------------------------------------------- archive */
 /* Documentation sidebar: plain rows, indentation only, no connector lines. */
@@ -667,7 +687,7 @@ input:focus, select:focus {
   border-color: var(--accent);
   box-shadow: 0 0 0 4px var(--focus-ring);
 }
-.btn:focus-visible, .icon-btn:focus-visible, .settings-btn:focus-visible, .tree-row:focus-visible,
+.btn:focus-visible, .icon-btn:focus-visible, .settings-btn:focus-visible, .text-btn:focus-visible, .tree-row:focus-visible,
 .tree-branch-head:focus-visible, a:focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: 2px;
@@ -692,20 +712,68 @@ input:focus, select:focus {
 .wizard-card { width: min(640px, 100%); }
 .wizard-head h1 { margin: 0; font-size: 40px; line-height: 1.1; }
 .wizard-head .muted { margin: 14px 0 0; }
+/* Stepper: circle — line — circle, label under each circle. */
 .wizard-rail {
   list-style: none;
   display: flex;
-  flex-wrap: wrap;
-  gap: 8px 22px;
   padding: 0;
   margin: 40px 0 0;
+  counter-reset: wizard-step;
   font-size: 12px;
   line-height: 1.5;
   color: var(--fg-tertiary);
 }
+.wizard-rail li {
+  flex: 1;
+  position: relative;
+  text-align: center;
+  padding-top: 36px;
+  counter-increment: wizard-step;
+}
+/* the connecting line, from this circle to the next */
+.wizard-rail li:not(:last-child)::after {
+  content: "";
+  position: absolute;
+  top: 13px;
+  left: calc(50% + 19px);
+  right: calc(-50% + 19px);
+  height: 1.5px;
+  background: var(--border);
+}
+.wizard-rail li.done:not(:last-child)::after { background: var(--accent); }
+/* the circle, numbered until done */
+.wizard-rail li::before {
+  content: counter(wizard-step);
+  position: absolute;
+  top: 0;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  border: 1.5px solid var(--border);
+  background: var(--bg);
+  color: var(--fg-tertiary);
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 23px;
+  text-align: center;
+  box-sizing: border-box;
+  z-index: 1;
+}
 .wizard-rail li.active { color: var(--fg); font-weight: 600; }
+.wizard-rail li.active::before {
+  border-color: var(--accent);
+  color: var(--accent);
+  box-shadow: 0 0 0 4px color-mix(in srgb, var(--accent) 16%, transparent);
+}
 .wizard-rail li.done { color: var(--fg-muted); }
-.wizard-rail li.done::before { content: "✓ "; }
+.wizard-rail li.done::before {
+  content: "✓";
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--accent-fg);
+}
 
 .wizard-panel { margin-top: 44px; display: grid; gap: 16px; }
 .wizard-panel .btn { justify-self: start; }
@@ -719,8 +787,10 @@ input:focus, select:focus {
 .totp-grid { display: grid; grid-template-columns: 184px minmax(0, 1fr); gap: 28px; align-items: start; width: 100%; }
 .qr-box {
   border-radius: 18px;
+  /* Same white as the QR ground itself, in both themes, and the SVG
+     fills the box edge to edge: no square white frame inside. */
   background: #ffffff;
-  padding: 10px;
+  overflow: hidden;
   min-height: 168px;
   display: grid;
   place-items: center;
@@ -728,7 +798,6 @@ input:focus, select:focus {
   color: #6e6e73;
   text-align: center;
 }
-html[data-resolved-theme="dark"] .qr-box, html[data-theme="dark"] .qr-box { background: #f5f5f7; }
 .qr-svg { width: 100%; height: auto; display: block; }
 .totp-data { display: grid; gap: 8px; align-content: start; }
 .totp-data .btn { justify-self: start; }
@@ -791,9 +860,75 @@ html[data-resolved-theme="dark"] .qr-box, html[data-theme="dark"] .qr-box { back
 .setting-block form { display: flex; gap: 12px; align-items: center; width: 100%; }
 .setting-block form input { flex: 1; min-width: 0; }
 .setting-block .totp-grid { margin: 6px 0; }
-.account-row { display: flex; align-items: center; gap: 16px; min-height: 52px; }
-.account-row img { width: 52px; height: 52px; border-radius: 50%; background: var(--bg-soft); object-fit: cover; flex: none; }
-.account-row .strong { font-size: 17px; line-height: 1.35; }
+.account-row { display: flex; align-items: center; gap: 16px; min-height: 56px; }
+.account-row img { width: 56px; height: 56px; border-radius: 50%; background: var(--bg-soft); object-fit: cover; flex: none; }
+.account-id { flex: 1; min-width: 0; display: grid; gap: 1px; }
+/* Display name first, seal beside it, @handle underneath — the name line
+   carries the identity, everything else steps back. */
+.account-name-line { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.account-nickname {
+  font-family: var(--display);
+  font-size: 20px;
+  line-height: 1.25;
+  font-weight: 700;
+  letter-spacing: -.01em;
+  color: var(--fg);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.account-username { font-size: 15px; line-height: 1.35; color: var(--fg-muted); }
+/* The seal pill: a hairline outline, the flower mark, the role in words.
+   Gold for the administrator, blue for a sponsor; a regular user has none. */
+.role-badge {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 10px 3px 7px;
+  border: 1px solid var(--border);
+  border-radius: 980px;
+  font-size: 13px;
+  line-height: 1.35;
+  font-weight: 600;
+  color: var(--fg);
+  white-space: nowrap;
+}
+.role-badge .role-seal { display: block; flex: none; }
+.role-badge.admin .role-seal, .role-badge.gold .role-seal { color: #d9a406; }
+.role-badge.sponsor .role-seal, .role-badge.blue .role-seal { color: #1d9bf0; }
+.role-badge.green .role-seal { color: #34c759; }
+.role-badge.red .role-seal { color: #ff3b30; }
+.role-badge.pink .role-seal { color: #ff2d55; }
+html[data-resolved-theme="dark"] .role-badge.admin .role-seal,
+html[data-theme="dark"] .role-badge.admin .role-seal { color: #f0c420; }
+/* 编辑 / 保存 / 取消: plain blue words at the row's right end, the way
+   Apple ID edits a name — no button chrome. */
+.account-actions { flex: none; display: flex; gap: 14px; align-self: center; }
+.text-btn {
+  border: 0;
+  background: transparent;
+  color: var(--link);
+  font-size: 15px;
+  line-height: 1.4;
+  padding: 2px 0;
+  cursor: pointer;
+}
+.text-btn:hover { text-decoration: underline; }
+.text-btn.muted { color: var(--fg-muted); }
+#nickname-form { display: block; }
+#nickname-form input {
+  width: 100%;
+  border: 0;
+  border-radius: 10px;
+  background: var(--fill);
+  color: var(--fg);
+  font-family: var(--display);
+  font-size: 17px;
+  font-weight: 600;
+  padding: 6px 10px;
+}
+#nickname-form input:focus { box-shadow: 0 0 0 3px var(--focus-ring); outline: none; }
 
 /* Preferences the way iOS Settings does them: name left, value right,
    a hairline between rows, no boxes around the values. */
@@ -829,11 +964,141 @@ html[data-resolved-theme="dark"] .qr-box, html[data-theme="dark"] .qr-box { back
   min-width: 0;
 }
 .setting-row input:focus { box-shadow: none; color: var(--fg); }
+/* The iOS Settings switch: green when on, the thumb travels. */
+.switch {
+  flex: none;
+  width: 51px;
+  height: 31px;
+  border: 0;
+  border-radius: 980px;
+  background: var(--fill-hover);
+  padding: 2px;
+  cursor: pointer;
+  display: flex;
+  justify-content: flex-start;
+  transition: background .25s ease;
+}
+.switch .switch-thumb {
+  width: 27px;
+  height: 27px;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 3px 8px rgba(0, 0, 0, .15), 0 0 0 .5px rgba(0, 0, 0, .04);
+  transition: transform .25s cubic-bezier(.32, .72, 0, 1);
+}
+.switch[aria-checked="true"] { background: #34c759; }
+.switch[aria-checked="true"] .switch-thumb { transform: translateX(20px); }
+.switch:focus-visible { box-shadow: 0 0 0 3px var(--focus-ring); outline: none; }
 
 /* Signing out is not a section, so it gets no box and no heading. */
 .session-actions { display: grid; gap: 10px; margin-top: 8px; }
 .session-actions .btn { width: 100%; padding: 13px 20px; font-size: 16px; }
 .session-actions .danger-text { color: var(--danger); }
+
+/* ------------------------------------------------- settings sub-levels */
+/* iOS Settings navigation: grouped rows, chevrons, a back button with the
+   previous level's name, the current title centred. */
+.modal-head { position: relative; }
+.modal-back {
+  border: 0;
+  background: transparent;
+  color: var(--link);
+  font-size: 17px;
+  line-height: 1.3;
+  padding: 4px 0;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  flex: none;
+}
+.modal-back:hover { text-decoration: underline; }
+.modal-head.has-back h1 { position: absolute; left: 50%; transform: translateX(-50%); font-size: 17px; font-weight: 600; }
+.settings-panel { display: grid; gap: 16px; align-content: start; animation: panel-in .28s cubic-bezier(.32, .72, 0, 1); }
+@keyframes panel-in { from { opacity: 0; transform: translateX(14px); } to { opacity: 1; transform: none; } }
+.panel-heading { font-size: 13px; font-weight: 400; color: var(--fg-muted); text-transform: none; margin: 6px 0 -8px 20px; }
+.panel-hint { font-size: 13px; line-height: 1.55; color: var(--fg-muted); margin: -6px 20px 0; }
+.panel-empty { text-align: center; color: var(--fg-muted); font-size: 15px; margin: 24px 0; }
+
+.nav-row, .check-row, .danger-row {
+  appearance: none;
+  border: 0;
+  background: transparent;
+  color: var(--fg);
+  font-size: 17px;
+  line-height: 1.35;
+  text-align: left;
+  width: 100%;
+  min-height: 54px;
+  padding: 10px 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  cursor: pointer;
+}
+.nav-row + .nav-row, .check-row + .check-row { border-top: 1px solid var(--hairline); }
+.nav-row:hover, .check-row:hover { color: var(--fg); }
+.row-chevron { color: var(--fg-tertiary); flex: none; }
+.check-row .check-mark { color: var(--link); flex: none; display: none; }
+.check-row.selected .check-mark { display: block; }
+.check-row.danger-text, .danger-row { color: var(--danger); }
+.danger-row { justify-content: flex-start; }
+.info-row {
+  display: flex; align-items: center; justify-content: space-between; gap: 20px;
+  min-height: 50px; font-size: 17px;
+}
+.info-row + .info-row { border-top: 1px solid var(--hairline); }
+.info-value { color: var(--fg-muted); font-variant-numeric: tabular-nums; text-align: right; }
+.info-value.banned { color: var(--danger); }
+
+/* Search the way iOS does it: a soft rounded field, magnifier inside. */
+.search-field {
+  display: flex; align-items: center; gap: 7px;
+  background: var(--fill);
+  border-radius: 10px;
+  padding: 8px 12px;
+  color: var(--fg-muted);
+}
+.search-field input {
+  flex: 1; min-width: 0; border: 0; background: transparent;
+  color: var(--fg); font-size: 17px; padding: 0;
+}
+.search-field input:focus { box-shadow: none; outline: none; }
+.search-field input::placeholder { color: var(--fg-muted); }
+
+/* Article / user list rows */
+.list-row {
+  appearance: none; border: 0; background: transparent; width: 100%;
+  display: flex; align-items: center; gap: 14px; text-align: left;
+  padding: 12px 0; cursor: pointer; color: var(--fg);
+}
+.list-row + .list-row { border-top: 1px solid var(--hairline); }
+.list-row img { width: 40px; height: 40px; border-radius: 50%; object-fit: cover; background: var(--bg-soft); flex: none; }
+.list-main { flex: 1; min-width: 0; display: grid; gap: 1px; }
+.list-title {
+  font-size: 17px; line-height: 1.35; font-weight: 600;
+  display: flex; align-items: center; gap: 7px; min-width: 0;
+}
+.list-title .name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.list-sub { font-size: 14px; line-height: 1.4; color: var(--fg-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.list-sub .banned { color: var(--danger); }
+.role-badge.mini { padding: 1px 8px 1px 5px; font-size: 12px; }
+.role-badge.mini .role-seal { width: 14px; height: 14px; }
+.acl-check {
+  flex: none; width: 24px; height: 24px; border-radius: 50%;
+  border: 1.5px solid var(--border); display: grid; place-items: center;
+  color: transparent; transition: background .15s ease, border-color .15s ease;
+}
+.list-row.selected .acl-check { background: var(--accent); border-color: var(--accent); color: #fff; }
+.detail-title { font-family: var(--display); font-size: 20px; font-weight: 700; line-height: 1.3; letter-spacing: -.01em; }
+.detail-meta { font-size: 14px; color: var(--fg-muted); margin-top: 3px; }
+.confirm-box { padding: 4px 0 14px; display: grid; gap: 12px; }
+.confirm-box p { font-size: 14px; line-height: 1.55; color: var(--fg-muted); margin: 0; }
+.confirm-actions { display: flex; gap: 10px; }
+.confirm-actions .btn { flex: 1; padding: 11px 16px; font-size: 16px; }
+.btn.danger-fill { background: var(--danger); color: #fff; }
+.btn.danger-fill:hover { background: var(--danger); opacity: .88; }
 
 /* ---------------------------------------------------------------- toast */
 .toast {
@@ -913,4 +1178,196 @@ html[data-resolved-theme="dark"] .toast, html[data-theme="dark"] .toast { backgr
 @media (prefers-reduced-motion: reduce) {
   * { transition: none !important; animation: none !important; }
   .boot-dots span { opacity: .6; }
+}
+
+/* ------------------------------------------------------ article interactions */
+/* The comment / like row above the pager, in the outline-icon style of the
+   reference: quiet grey until touched, the heart fills pink when liked. */
+#interaction-bar {
+  display: flex;
+  align-items: center;
+  gap: 56px;
+  margin-top: 56px;
+  padding-top: 20px;
+  border-top: 1px solid var(--hairline);
+}
+#interaction-bar[hidden] { display: none !important; }
+.interaction-btn {
+  appearance: none;
+  border: 0;
+  background: transparent;
+  color: var(--fg-muted);
+  font-size: 14px;
+  line-height: 1.4;
+  font-variant-numeric: tabular-nums;
+  padding: 6px 2px;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  cursor: pointer;
+  transition: color .18s ease;
+}
+.interaction-btn svg { display: block; }
+.interaction-btn:hover { color: var(--link); }
+.interaction-btn.like-btn:hover { color: #ff2d55; }
+.interaction-btn.like-btn[aria-pressed="true"] { color: #ff2d55; }
+.interaction-btn.like-btn[aria-pressed="true"] .heart-shape { fill: #ff2d55; stroke: #ff2d55; }
+.interaction-btn.like-btn.pop svg { animation: heart-pop .32s cubic-bezier(.32, .72, 0, 1); }
+@keyframes heart-pop {
+  0% { transform: scale(1); }
+  40% { transform: scale(1.28); }
+  100% { transform: scale(1); }
+}
+
+#comment-section { margin-top: 8px; }
+#comment-section[hidden] { display: none !important; }
+#comment-composer {
+  display: flex;
+  gap: 12px;
+  padding: 18px 0 6px;
+}
+#comment-composer[hidden] { display: none !important; }
+#comment-composer img {
+  width: 36px; height: 36px; border-radius: 50%;
+  object-fit: cover; background: var(--bg-soft); flex: none;
+}
+.composer-main { flex: 1; min-width: 0; display: grid; gap: 8px; }
+#comment-input {
+  width: 100%;
+  border: 0;
+  border-bottom: 1px solid var(--hairline);
+  border-radius: 0;
+  background: transparent;
+  color: var(--fg);
+  font-size: 16px;
+  line-height: 1.5;
+  padding: 6px 0 10px;
+  resize: none;
+  font-family: inherit;
+}
+#comment-input:focus { outline: none; border-bottom-color: var(--accent); box-shadow: none; }
+#comment-input::placeholder { color: var(--fg-muted); }
+.composer-actions { display: flex; justify-content: flex-end; }
+#comment-login-hint, #comment-closed-hint {
+  color: var(--fg-muted);
+  font-size: 15px;
+  padding: 18px 0 6px;
+  margin: 0;
+}
+#comment-login-hint a { margin-left: 6px; }
+
+.comment-item {
+  display: flex;
+  gap: 12px;
+  padding: 16px 0;
+}
+.comment-item + .comment-item { border-top: 1px solid var(--hairline); }
+.comment-item img {
+  width: 36px; height: 36px; border-radius: 50%;
+  object-fit: cover; background: var(--bg-soft); flex: none;
+}
+.comment-main { flex: 1; min-width: 0; }
+.comment-head {
+  display: flex; align-items: center; gap: 7px; flex-wrap: wrap;
+  font-size: 15px; line-height: 1.4;
+}
+.comment-author { font-weight: 700; color: var(--fg); }
+.comment-meta { color: var(--fg-muted); font-size: 14px; }
+.comment-body {
+  font-size: 16px; line-height: 1.55; color: var(--fg);
+  margin-top: 2px; white-space: pre-wrap; word-break: break-word;
+}
+.comment-delete {
+  border: 0; background: transparent; color: var(--fg-muted);
+  font-size: 13px; padding: 4px 0 0; cursor: pointer;
+}
+.comment-delete:hover { color: var(--danger); text-decoration: underline; }
+.comment-empty { color: var(--fg-muted); font-size: 15px; padding: 18px 0 4px; margin: 0; }
+
+.comment-actions {
+  display: flex;
+  align-items: center;
+  gap: 22px;
+  margin-top: 4px;
+}
+.comment-action {
+  border: 0; background: transparent; color: var(--fg-muted);
+  font-size: 13px; line-height: 1.4; padding: 4px 0; cursor: pointer;
+  display: inline-flex; align-items: center; gap: 5px;
+  font-variant-numeric: tabular-nums;
+  transition: color .18s ease;
+}
+.comment-action:hover { color: var(--link); }
+.comment-action.like-action:hover { color: #ff2d55; }
+.comment-action.like-action[aria-pressed="true"] { color: #ff2d55; }
+.comment-action.like-action[aria-pressed="true"] .heart-shape { fill: #ff2d55; stroke: #ff2d55; }
+.comment-action.delete-action:hover { color: var(--danger); }
+.reply-prefix { color: var(--fg-muted); }
+.reply-list { margin-top: 4px; }
+.reply-item {
+  padding: 12px 0 4px;
+}
+.reply-item + .reply-item { border-top: 0; }
+.reply-item img { width: 28px; height: 28px; }
+.reply-item .comment-author { font-size: 14px; }
+.reply-item .comment-body { font-size: 15px; }
+.expand-comments, .expand-replies {
+  border: 0; background: transparent; color: var(--link);
+  font-size: 15px; padding: 14px 0 4px; cursor: pointer; display: block;
+}
+.expand-replies { font-size: 14px; padding: 8px 0 2px; }
+.expand-comments:hover, .expand-replies:hover { text-decoration: underline; }
+.reply-composer { display: grid; gap: 8px; padding: 10px 0 4px; }
+.reply-composer textarea {
+  width: 100%;
+  border: 0;
+  border-bottom: 1px solid var(--hairline);
+  border-radius: 0;
+  background: transparent;
+  color: var(--fg);
+  font-size: 15px;
+  line-height: 1.5;
+  padding: 6px 0 8px;
+  resize: none;
+  font-family: inherit;
+}
+.reply-composer textarea:focus { outline: none; border-bottom-color: var(--accent); box-shadow: none; }
+.reply-composer textarea::placeholder { color: var(--fg-muted); }
+.reply-composer .composer-actions { gap: 10px; }
+
+
+/* Level colour picker: four seal buttons, ring on the chosen one. */
+.level-colors { display: flex; gap: 18px; padding: 14px 16px; }
+.level-color-btn {
+  border: 0; background: transparent; cursor: pointer;
+  width: 44px; height: 44px; border-radius: 50%;
+  display: grid; place-items: center; padding: 0;
+}
+.level-color-btn .role-seal { width: 30px; height: 30px; }
+.level-color-btn.green { color: #34c759; }
+.level-color-btn.blue { color: #1d9bf0; }
+.level-color-btn.red { color: #ff3b30; }
+.level-color-btn.pink { color: #ff2d55; }
+.level-color-btn.selected { box-shadow: 0 0 0 2px var(--bg), 0 0 0 4px var(--accent); }
+.setting-block.plain-block { background: transparent; padding: 0; }
+input.level-name-input {
+  width: 100%; color: var(--fg);
+  font-size: 17px; padding: 13px 16px; font-family: inherit;
+  background: transparent;
+}
+.level-check-label { display: inline-flex; align-items: center; gap: 8px; }
+.level-check-label .role-seal { width: 18px; height: 18px; }
+.level-check-label.green .role-seal { color: #34c759; }
+.level-check-label.blue .role-seal { color: #1d9bf0; }
+.level-check-label.red .role-seal { color: #ff3b30; }
+.level-check-label.pink .role-seal { color: #ff2d55; }
+.level-check-label.gold .role-seal { color: #d9a406; }
+
+
+.login-message {
+  color: var(--fg-muted);
+  font-size: 16px;
+  line-height: 1.55;
+  text-align: center;
+  margin: 0;
 }

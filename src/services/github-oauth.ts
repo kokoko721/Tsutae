@@ -23,7 +23,7 @@ const TOKEN_ENDPOINT = 'https://github.com/login/oauth/access_token';
 const USER_ENDPOINT = 'https://api.github.com/user';
 
 export const OAUTH_CALLBACK_PATH = '/auth/github/callback';
-export const OAUTH_STATE_COOKIE = 'infotoday_oauth_state';
+export const OAUTH_STATE_COOKIE = '__Host-tsutae_oauth_state';
 export const STATE_TTL_SECONDS = 10 * 60;
 
 export type OAuthPurpose = 'login' | 'setup';
@@ -134,7 +134,7 @@ export async function fetchGithubProfile(accessToken: string): Promise<GithubPro
     headers: {
       Authorization: `Bearer ${accessToken}`,
       Accept: 'application/vnd.github+json',
-      'User-Agent': 'InfoToday-Worker',
+      'User-Agent': 'Tsutae-Worker',
       'X-GitHub-Api-Version': '2022-11-28',
     },
   });

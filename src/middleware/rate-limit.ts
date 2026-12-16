@@ -86,7 +86,7 @@ export const LIMITS = {
     limit: intFromEnv(env.UPLOAD_RATE_LIMIT, 12, { min: 1, max: 120 }),
     window: 60,
   }),
-  uploadGlobal: () => ({ limit: 60, window: 60 }),
+  uploadGlobal: () => ({ limit: 20, window: 60 }),
   loginPerIp: (env: Env) => ({
     limit: intFromEnv(env.LOGIN_RATE_LIMIT, 10, { min: 1, max: 60 }),
     window: 60,
@@ -95,8 +95,12 @@ export const LIMITS = {
     limit: intFromEnv(env.SETUP_RATE_LIMIT, 20, { min: 1, max: 60 }),
     window: 60,
   }),
-  /** Invalid-code attempts against the upload API. */
-  totpFailures: () => ({ limit: 20, window: 300 }),
+  /** Invalid-code attempts against the upload API, per IP. */
+  totpFailures: () => ({ limit: 10, window: 300 }),
+  /** Invalid-code attempts site-wide: caps distributed guessing of the
+   *  6-digit code. Trade-off: sustained attack also pauses publishing
+   *  until the window ends; the publisher retries next round. */
+  totpFailuresGlobal: () => ({ limit: 25, window: 600 }),
   /** Invalid-code attempts inside the wizard. */
   setupTotpFailures: () => ({ limit: 10, window: 600 }),
 };

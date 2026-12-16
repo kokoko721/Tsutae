@@ -10,7 +10,10 @@ const SANITIZE_CONFIG = {
   USE_PROFILES: { html: true },
   ADD_ATTR: ['target', 'rel'],
   FORBID_TAGS: ['style', 'form', 'input', 'textarea', 'select', 'button', 'object', 'iframe', 'link', 'meta', 'base'],
-  FORBID_ATTR: ['srcset', 'formaction', 'background', 'dynsrc', 'lowsrc'],
+  // id/name/class/style would let article HTML impersonate site UI
+  // (DOM clobbering / fake controls); articles never need them.
+  FORBID_ATTR: ['srcset', 'formaction', 'background', 'dynsrc', 'lowsrc', 'id', 'name', 'class', 'style'],
+  SANITIZE_NAMED_PROPS: true,
   ALLOW_DATA_ATTR: false,
 };
 
@@ -18,7 +21,7 @@ let configured = false;
 
 function ensureConfigured() {
   if (configured || typeof window.marked === 'undefined') return;
-  window.marked.setOptions({ gfm: true, breaks: false, headerIds: false, mangle: false });
+  window.marked.setOptions({ gfm: true, breaks: false });
   configured = true;
 }
 

@@ -15,7 +15,7 @@ import { assertNotInitialized, getStatus } from '../services/config';
 import { LIMITS, clientKey, enforce } from './rate-limit';
 import * as q from '../database/queries';
 
-export const SETUP_COOKIE = 'infotoday_setup';
+export const SETUP_COOKIE = '__Host-tsutae_setup';
 export const SETUP_STAGES = ['unlocked', 'oauth', 'totp_generated', 'totp_verified'] as const;
 export type SetupStage = (typeof SETUP_STAGES)[number];
 
@@ -33,6 +33,10 @@ export async function createSetupSession(
   env: Env,
   stage: SetupStage = 'unlocked'
 ): Promise<{ token: string; cookie: string }> {
+  // One live wizard session at a time: a fresh unlock invalidates every
+  // earlier one, so a second visitor cannot run the wizard in parallel
+  // and hijack a half-finished initialization.
+  await q.deleteAllSetupSessions(env);
   const token = randomToken(32);
   const ttl = setupSessionTtl(env);
   await q.upsertSetupSession(env, { id: await sha256Hex(token), stage, expires_at: nowSeconds() + ttl });

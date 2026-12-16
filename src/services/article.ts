@@ -9,7 +9,7 @@ import { buildArchiveTree } from './archive';
 import { sanitizeTitle } from '../utils/validation';
 import * as q from '../database/queries';
 
-const ARCHIVE_SCAN_LIMIT = 5000;
+const ARCHIVE_SCAN_LIMIT = 20000;
 
 export async function createArticle(
   env: Env,
@@ -34,22 +34,41 @@ export async function createArticle(
 
 export async function listArticles(
   env: Env,
+  viewer: q.Viewer,
   page: number,
   limit: number
 ): Promise<{ items: ArticleMeta[]; total: number; page: number; limit: number; has_more: boolean }> {
-  const total = await q.countArticles(env);
-  const items = await q.listArticleMeta(env, limit, (page - 1) * limit);
+  const total = await q.countArticles(env, viewer);
+  const items = await q.listArticleMeta(env, viewer, limit, (page - 1) * limit);
   return { items, total, page, limit, has_more: page * limit < total };
 }
 
-export async function getLatestArticle(env: Env): Promise<ArticleWithContent | null> {
-  const row = await q.latestArticleRecord(env);
+export async function getLatestArticle(
+  env: Env,
+  viewer: q.Viewer
+): Promise<ArticleWithContent | null> {
+  const row = await q.latestArticleRecord(env, viewer);
   return row ? hydrate(env, row) : null;
 }
 
-export async function getArticleById(env: Env, id: string): Promise<ArticleWithContent | null> {
-  const row = await q.getArticleRecord(env, id);
+/** Null covers both "no such article" and "not on its white list / on its
+ *  black list" — a reader cannot tell the two apart. */
+export async function getArticleById(
+  env: Env,
+  viewer: q.Viewer,
+  id: string
+): Promise<ArticleWithContent | null> {
+  const row = await q.getVisibleArticleRecord(env, id, viewer);
   return row ? hydrate(env, row) : null;
+}
+
+/** Administrator deletion: index row, list entries and the R2 body. */
+export async function deleteArticle(env: Env, id: string): Promise<boolean> {
+  const row = await q.getArticleRecord(env, id);
+  if (!row) return false;
+  await q.deleteArticleRecord(env, id);
+  await deleteMarkdown(env, row.object_key);
+  return true;
 }
 
 async function hydrate(
@@ -63,7 +82,13 @@ async function hydrate(
   return { id: row.id, title: row.title, created_at: row.created_at, content };
 }
 
-export async function getArchive(env: Env, timezone: string): Promise<ArchiveResponse> {
-  const rows = await q.articleIndex(env, ARCHIVE_SCAN_LIMIT);
-  return { timezone, total: rows.length, years: buildArchiveTree(rows, timezone) };
+export async function getArchive(
+  env: Env,
+  viewer: q.Viewer,
+  timezone: string
+): Promise<ArchiveResponse> {
+  const rows = await q.articleIndex(env, viewer, ARCHIVE_SCAN_LIMIT);
+  // total is the real visible count even when the tree itself is capped.
+  const total = await q.countArticles(env, viewer);
+  return { timezone, total, years: buildArchiveTree(rows, timezone) };
 }

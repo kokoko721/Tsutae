@@ -1,6 +1,6 @@
--- InfoToday — migration 0001_initial
+-- Tsutae — migration 0001_initial
 -- Cloudflare D1 (SQLite). Apply with:
---   wrangler d1 migrations apply infotoday-db --remote
+--   wrangler d1 migrations apply tsutae-db --remote
 --
 -- D1 is the single source of truth for the initialization state. KV is never
 -- consulted to decide whether the site has been initialized.

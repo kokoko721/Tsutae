@@ -1,9 +1,9 @@
 {
-  "name": "infotoday",
+  "name": "tsutae",
   "version": "1.0.0",
   "private": true,
   "type": "module",
-  "description": "InfoToday - a private news/markdown reading site on Cloudflare Workers. Receives Markdown from an external AI Agent (e.g. Muse) over a TOTP-authenticated API and renders it for reading.",
+  "description": "Tsutae - a personal blog on Cloudflare Workers. Articles are Markdown, published through a TOTP-authenticated API and rendered for reading; the blog can be private or open to everyone.",
   "scripts": {
     "deploy": "wrangler deploy",
     "dev": "wrangler dev",
@@ -13,8 +13,8 @@
     "test": "node scripts/build-tests.mjs && node --test tests/*.test.mjs",
     "test:unit": "node --test tests/*.test.mjs",
     "check": "tsc --noEmit && npm run test",
-    "db:migrate:local": "wrangler d1 migrations apply infotoday-db --local",
-    "db:migrate:remote": "wrangler d1 migrations apply infotoday-db --remote",
+    "db:migrate:local": "wrangler d1 migrations apply tsutae-db --local",
+    "db:migrate:remote": "wrangler d1 migrations apply tsutae-db --remote",
     "gen:aeskey": "node scripts/generate-key.mjs",
     "hash:password": "node scripts/hash-password.mjs",
     "e2e": "python3 tests/e2e.py --mode none",

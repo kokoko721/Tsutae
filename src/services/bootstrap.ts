@@ -7,8 +7,16 @@
  */
 
 import type { Env } from '../types';
-import { CONFIG_KEYS, getStatus, setupGate } from './config';
-import { optionalSession } from './session';
+import {
+  CONFIG_KEYS,
+  DEFAULT_SITE_NAME,
+  getAllowRegistration,
+  getInteractionsEnabled,
+  getPublicAccess,
+  getStatus,
+  setupGate,
+} from './config';
+import { bannedSession, optionalSession } from './session';
 import { getPreferences } from './config';
 import * as q from '../database/queries';
 import { hasSecret, isVerified } from './totp';
@@ -19,7 +27,18 @@ export interface Bootstrap {
   initialized: boolean;
   needsPassword: boolean;
   authenticated: boolean;
-  user: { username: string; github_id: string; avatar_url: string | null } | null;
+  banned: { banned_until: number | null; ban_permanent: boolean } | null;
+  public_access: boolean;
+  allow_registration: boolean;
+  interactions_enabled: boolean;
+  user: {
+    username: string;
+    nickname: string | null;
+    role: string;
+    level: { id: number | null; name: string | null; color: string | null } | null;
+    github_id: string;
+    avatar_url: string | null;
+  } | null;
   preferences: { timezone: string; theme: string; site_name: string };
   counts: { articles: number };
   totp: { provisioned: boolean; verified: boolean };
@@ -27,19 +46,30 @@ export interface Bootstrap {
 }
 
 export async function getBootstrap(env: Env, request: Request): Promise<Bootstrap> {
-  const [status, gate, session] = await Promise.all([
+  const [status, gate, session, banned] = await Promise.all([
     getStatus(env),
     setupGate(env),
     optionalSession(env, request),
+    bannedSession(env, request),
   ]);
   const basePreferences = await getPreferences(env);
-  // The custom title is part of the private reader, so anonymous callers
-  // only ever see the product's default name.
+  const publicAccess = status === 'INITIALIZED' && (await getPublicAccess(env));
+  const allowRegistration = status === 'INITIALIZED' && (await getAllowRegistration(env));
+  const interactionsEnabled = status === 'INITIALIZED' && (await getInteractionsEnabled(env));
+  // The custom title belongs to the blog itself: signed-in readers and, when
+  // the blog is public, anonymous visitors see it. While the blog is private
+  // an anonymous caller only ever sees the product's default name.
   const preferences = {
     ...basePreferences,
-    site_name: session ? ((await q.configGet(env, CONFIG_KEYS.siteName)) ?? 'InfoToday') : 'InfoToday',
+    site_name:
+      session || publicAccess
+        ? ((await q.configGet(env, CONFIG_KEYS.siteName)) ?? DEFAULT_SITE_NAME)
+        : DEFAULT_SITE_NAME,
   };
-  const articles = await q.countArticles(env);
+  const articles = await q.countArticles(env, {
+    userId: session?.user.id ?? null,
+    isAdmin: session?.user.role === 'admin',
+  });
   const [provisioned, verified] = await Promise.all([hasSecret(env), isVerified(env)]);
 
   return {
@@ -48,9 +78,25 @@ export async function getBootstrap(env: Env, request: Request): Promise<Bootstra
     initialized: status === 'INITIALIZED',
     needsPassword: gate.required,
     authenticated: Boolean(session),
+    banned,
+    public_access: publicAccess,
+    allow_registration: allowRegistration,
+    interactions_enabled: interactionsEnabled,
     user: session
       ? {
           username: session.user.username,
+          nickname: session.user.nickname,
+          role: session.user.role,
+          level:
+            session.user.role === 'admin'
+              ? { id: null, name: '管理员', color: 'gold' }
+              : session.user.level_id
+                ? {
+                    id: session.user.level_id,
+                    name: session.user.level_name,
+                    color: session.user.level_color,
+                  }
+                : null,
           github_id: session.user.github_id,
           avatar_url: session.user.avatar_url,
         }

@@ -24,8 +24,9 @@ import {
   sessionCookieHeader,
 } from '../services/session';
 import { getBootstrap } from '../services/bootstrap';
-import { requireAuth } from '../middleware/auth';
-import { CONFIG_KEYS, getStatus } from '../services/config';
+import { requireAdmin, requireAuth } from '../middleware/auth';
+import { CONFIG_KEYS, getAllowRegistration, getStatus } from '../services/config';
+import { readJsonBody, validateNickname } from '../utils/validation';
 import * as q from '../database/queries';
 import { deleteSetupCookie, destroyAllSetupSessions } from '../middleware/setup-guard';
 import { LIMITS, clientKey, enforce } from '../middleware/rate-limit';
@@ -63,17 +64,19 @@ export async function getLoginStart(ctx: RouteCtx): Promise<Response> {
 export async function getLoginCallback(ctx: RouteCtx): Promise<Response> {
   const { env, request, url } = ctx;
 
-  const deny = (message: string): Response =>
-    redirect(`/#/login-denied?reason=${encodeURIComponent(message)}`, 302, {
+  // Fixed codes only: the lock screen maps them to its own wording, so a
+  // crafted link cannot put arbitrary text on the sign-in page.
+  const deny = (code: string): Response =>
+    redirect(`/#/login-denied?reason=${encodeURIComponent(code)}`, 302, {
       cookies: [clearOAuthCookie()],
     });
 
   const gitHubError = url.searchParams.get('error');
-  if (gitHubError) return deny(`GitHub reported: ${gitHubError}`);
+  if (gitHubError) return deny('github_error');
 
   const code = url.searchParams.get('code');
   const state = url.searchParams.get('state');
-  if (!code || !state) return deny('Missing code or state parameter');
+  if (!code || !state) return deny('missing_params');
 
   let purpose: 'login' | 'setup';
   let setupRef: string | null;
@@ -81,36 +84,33 @@ export async function getLoginCallback(ctx: RouteCtx): Promise<Response> {
     const consumed = await consumeState(env, request, state);
     purpose = consumed.purpose;
     setupRef = consumed.setupRef;
-  } catch (error) {
-    const message =
-      error instanceof ApiError ? error.message : 'Could not validate the OAuth state';
-    return deny(message);
+  } catch {
+    return deny('invalid_state');
   }
 
   let profile;
   try {
     profile = await fetchGithubProfile(await exchangeCode(env, request, code));
-  } catch (error) {
-    const message = error instanceof ApiError ? error.message : 'GitHub OAuth exchange failed';
-    return deny(message);
+  } catch {
+    return deny('exchange_failed');
   }
 
   const status = await getStatus(env);
 
   // ---------------- initialization binding (STEP 01) ----------------
   if (purpose === 'setup') {
-    if (status === 'INITIALIZED') return deny('Initialization is already complete.');
-    if (!setupRef) return deny('Initialization session reference is missing.');
+    if (status === 'INITIALIZED') return deny('already_initialized');
+    if (!setupRef) return deny('setup_expired');
 
     const setupRow = await q.getSetupSession(env, setupRef);
     if (!setupRow || setupRow.expires_at <= nowSeconds()) {
-      return deny('Initialization session expired. Restart the wizard.');
+      return deny('setup_expired');
     }
 
     const existing = await q.getAnyAuthorizedUser(env);
     if (existing) {
       if (existing.github_id !== profile.github_id) {
-        return deny('A different GitHub account is already bound to this deployment.');
+        return deny('already_bound');
       }
     } else {
       const inserted = await q.insertSoleAuthorizedUser(env, {
@@ -118,7 +118,7 @@ export async function getLoginCallback(ctx: RouteCtx): Promise<Response> {
         username: profile.username,
         avatar_url: profile.avatar_url,
       });
-      if (!inserted) return deny('Could not bind the GitHub account.');
+      if (!inserted) return deny('bind_failed');
       await q.configSet(env, CONFIG_KEYS.setupGithubId, profile.github_id);
     }
     await q.touchSetupSession(env, setupRef, 'oauth', setupRow.expires_at);
@@ -130,11 +130,22 @@ export async function getLoginCallback(ctx: RouteCtx): Promise<Response> {
   // ---------------- normal login ----------------
   if (status !== 'INITIALIZED') return redirect('/#/setup');
 
-  const allowed = await q.getAuthorizedUserByGithubId(env, profile.github_id);
+  let allowed = await q.getAuthorizedUserByGithubId(env, profile.github_id);
   if (!allowed) {
-    // Numeric id whitelist — a renamed or different account is refused outright.
-    return deny(`GitHub account @${profile.username} is not the authorized owner.`);
+    // Open registration: signing in with GitHub creates the account.
+    // With registration closed, only existing accounts may sign in.
+    if (!(await getAllowRegistration(env))) {
+      return deny('not_registered');
+    }
+    allowed = await q.insertRegisteredUser(env, {
+      github_id: profile.github_id,
+      username: profile.username,
+      avatar_url: profile.avatar_url,
+    });
+    if (!allowed) return deny('register_failed');
   }
+  // A banned account still gets a session so the front end can show the
+  // lock screen with the ban notice; no authenticated route accepts it.
 
   // Username / avatar may change on GitHub; identity stays the numeric id.
   await q.refreshAuthorizedUser(env, allowed.id, {
@@ -150,19 +161,25 @@ export async function getLoginCallback(ctx: RouteCtx): Promise<Response> {
   });
 }
 
-/** POST /api/logout */
+/** POST /api/logout — idempotent and unauthenticated on purpose: a banned
+ *  account on the lock screen must still be able to sign out. */
 export async function postLogout(ctx: RouteCtx): Promise<Response> {
-  await requireAuth(ctx.env, ctx.request);
   await destroySession(ctx.env, ctx.request);
   return json({ success: true, message: 'Signed out.' }, { cookies: [logoutCookieHeader()] });
 }
 
-/** POST /api/logout-all — revoke every session on every device. */
+/** POST /api/logout-all — revoke sessions on every device. An ordinary
+ *  account revokes its own; the administrator revokes everyone's. */
 export async function postLogoutAll(ctx: RouteCtx): Promise<Response> {
   const { env, request } = ctx;
-  await requireAuth(env, request);
-  const removed = await destroyAllSessions(env);
-  await destroyAllSetupSessions(env);
+  const { user } = await requireAuth(env, request);
+  let removed: number;
+  if (user.role === 'admin') {
+    removed = await destroyAllSessions(env);
+    await destroyAllSetupSessions(env);
+  } else {
+    removed = await q.deleteSessionsForUser(env, user.id);
+  }
   return json(
     { success: true, message: 'All sessions revoked.', revoked: removed },
     { cookies: [logoutCookieHeader(), deleteSetupCookie()] }
@@ -177,11 +194,44 @@ export async function getMe(ctx: RouteCtx): Promise<Response> {
     success: true,
     user: {
       username: found.user.username,
+      nickname: found.user.nickname,
+      role: found.user.role,
+      level:
+        found.user.role === 'admin'
+          ? { id: null, name: '管理员', color: 'gold' }
+          : found.user.level_id
+            ? { id: found.user.level_id, name: found.user.level_name, color: found.user.level_color }
+            : null,
       github_id: found.user.github_id,
       avatar_url: found.user.avatar_url,
       bound_at: found.user.created_at,
     },
     session: { expires_at: found.session.expires_at },
+  });
+}
+
+/** PATCH /api/me — the signed-in account's own profile (nickname for now). */
+export async function patchMe(ctx: RouteCtx): Promise<Response> {
+  const { env, request } = ctx;
+  const { user } = await requireAuth(env, request);
+  const body = await readJsonBody(request, 4 * 1024);
+  const nickname = validateNickname(body.nickname);
+  await q.updateNickname(env, user.id, nickname);
+  return json({
+    success: true,
+    user: {
+      username: user.username,
+      nickname,
+      role: user.role,
+      level:
+      user.role === 'admin'
+        ? { id: null, name: '管理员', color: 'gold' }
+        : user.level_id
+        ? { id: user.level_id, name: user.level_name, color: user.level_color }
+        : null,
+      github_id: user.github_id,
+      avatar_url: user.avatar_url,
+    },
   });
 }
 
@@ -192,12 +242,11 @@ export async function getMe(ctx: RouteCtx): Promise<Response> {
  * party being reachable from wherever the reader happens to be. Signed-in
  * only, and only ever the avatar host GitHub itself gave us.
  */
-export async function getAvatar(ctx: RouteCtx): Promise<Response> {
-  const { user } = await requireAuth(ctx.env, ctx.request);
-  if (!user.avatar_url) throw errors.notFound('No avatar');
+async function proxyAvatar(avatarUrl: string | null, cacheControl: string): Promise<Response> {
+  if (!avatarUrl) throw errors.notFound('No avatar');
   let upstream: URL;
   try {
-    upstream = new URL(user.avatar_url);
+    upstream = new URL(avatarUrl);
   } catch {
     throw errors.notFound('No avatar');
   }
@@ -205,14 +254,33 @@ export async function getAvatar(ctx: RouteCtx): Promise<Response> {
     throw errors.notFound('No avatar');
   }
   upstream.searchParams.set('s', '160');
-  const image = await fetch(upstream.toString(), { headers: { Accept: 'image/*' } });
-  if (!image.ok || !image.body) throw errors.notFound('No avatar');
+  let image: Response;
+  try {
+    image = await fetch(upstream.toString(), {
+      headers: { Accept: 'image/*' },
+      redirect: 'manual',
+    });
+  } catch {
+    throw errors.notFound('No avatar');
+  }
+  const contentType = (image.headers.get('Content-Type') ?? '').split(';')[0].trim().toLowerCase();
+  if (!image.ok || !image.body || !/^image\/(png|jpeg|webp|gif)$/.test(contentType)) {
+    throw errors.notFound('No avatar');
+  }
   return new Response(image.body, {
     headers: {
-      'Content-Type': image.headers.get('Content-Type') ?? 'image/png',
-      'Cache-Control': 'private, max-age=86400',
+      'Content-Type': contentType,
+      'Cache-Control': cacheControl,
+      'Content-Security-Policy': "default-src 'none'; sandbox",
     },
   });
+}
+
+export async function getAvatar(ctx: RouteCtx): Promise<Response> {
+  const { user } = await requireAuth(ctx.env, ctx.request);
+  // Same URL for every account: never let one account's picture be
+  // served from cache to the next account on this browser.
+  return proxyAvatar(user.avatar_url, 'private, no-cache');
 }
 
 export const authRoutes: Record<string, (ctx: RouteCtx) => Promise<Response>> = {
@@ -222,5 +290,6 @@ export const authRoutes: Record<string, (ctx: RouteCtx) => Promise<Response>> = 
   'POST /api/logout': postLogout,
   'POST /api/logout-all': postLogoutAll,
   'GET /api/me': getMe,
+  'PATCH /api/me': patchMe,
   'GET /api/avatar': getAvatar,
 };

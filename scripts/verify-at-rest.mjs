@@ -62,7 +62,7 @@ function check(ok, label, detail = '') {
  * WAL recovery, so the state written by the running Worker becomes visible.
  */
 function openCopy(dir, mainFile) {
-  const scratch = mkdtempSync(join(tmpdir(), 'infotoday-verify-'));
+  const scratch = mkdtempSync(join(tmpdir(), 'tsutae-verify-'));
   const staged = join(scratch, mainFile.split('/').pop());
   cpSync(mainFile, staged);
   for (const suffix of ['-wal']) {
@@ -88,7 +88,7 @@ function findSqlite(kind, skipMetadata = true) {
   return out;
 }
 
-console.log('\n\x1b[1m== InfoToday: state at rest (D1 + R2 on disk)\x1b[0m');
+console.log('\n\x1b[1m== Tsutae: state at rest (D1 + R2 on disk)\x1b[0m');
 
 if (!existsSync(STATE)) {
   console.error(`no local state at ${STATE}. Run: python3 tests/e2e.py --mode none`);
@@ -204,7 +204,7 @@ if (r2Files.length === 0) {
       JSON.stringify(meta[0])
     );
     // blob payloads exist on disk and are non-empty
-    const blobs = join(STATE, 'r2', 'infotoday-articles', 'blobs');
+    const blobs = join(STATE, 'r2', 'tsutae-articles', 'blobs');
     if (existsSync(blobs)) {
       const files = readdirSync(blobs);
       check(files.length >= rows.length, 'blob payloads were written for each object', `${files.length} blobs / ${rows.length} rows`);

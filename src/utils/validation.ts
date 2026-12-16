@@ -7,6 +7,7 @@ import { ApiError, errors } from './response';
 import { isTheme, isValidTimezone } from './time';
 
 export const TITLE_MAX_LENGTH = 300;
+export const NICKNAME_MAX_LENGTH = 30;
 export const CONTENT_MAX_LENGTH = 1_000_000;
 export const ARTICLE_ID_PATTERN = /^[a-z0-9]{6,40}$/;
 const TOTP_CODE_PATTERN = /^[0-9]{6}$/;
@@ -35,15 +36,36 @@ export async function readJsonBody(
     }
   }
 
+  // Stream with a hard cap: a chunked body without Content-Length must not
+  // be buffered whole before the size check runs.
   let buffer: ArrayBuffer;
   try {
-    const read = request.arrayBuffer();
-    buffer = await Promise.race([
-      read,
-      new Promise<never>((_, reject) =>
-        setTimeout(() => reject(errors.badRequest('Timed out reading request body')), 10_000)
-      ),
-    ]);
+    if (!request.body) throw errors.unprocessable('Request body must not be empty');
+    const reader = request.body.getReader();
+    const chunks: Uint8Array[] = [];
+    let total = 0;
+    const deadline = Date.now() + 10_000;
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      if (Date.now() > deadline) {
+        await reader.cancel().catch(() => undefined);
+        throw errors.badRequest('Timed out reading request body');
+      }
+      total += value.byteLength;
+      if (total > maxBytes) {
+        await reader.cancel().catch(() => undefined);
+        throw errors.tooLarge(`Request body exceeds ${maxBytes} bytes`);
+      }
+      chunks.push(value);
+    }
+    const merged = new Uint8Array(total);
+    let offset = 0;
+    for (const chunk of chunks) {
+      merged.set(chunk, offset);
+      offset += chunk.byteLength;
+    }
+    buffer = merged.buffer;
   } catch (error) {
     if (error instanceof ApiError) throw error;
     throw errors.unprocessable('Could not read request body');
@@ -103,6 +125,105 @@ export function optionalString(
     throw errors.unprocessable(`Field "${field}" exceeds ${maxLength} characters`);
   }
   return trimmed.length > 0 ? trimmed : undefined;
+}
+
+/** Display nickname: 1-30 visible characters, no control characters. */
+export function validateNickname(value: unknown): string {
+  if (typeof value !== 'string') {
+    throw errors.unprocessable('Field "nickname" must be a string');
+  }
+  const nickname = value.replace(/\s+/g, ' ').trim();
+  if ([...nickname].length < 1) {
+    throw errors.unprocessable('Field "nickname" must not be empty');
+  }
+  if ([...nickname].length > NICKNAME_MAX_LENGTH) {
+    throw errors.unprocessable(`Field "nickname" exceeds ${NICKNAME_MAX_LENGTH} characters`);
+  }
+  if (/[\u0000-\u001f\u007f\u200b-\u200f\u202a-\u202e\u2066-\u2069\ufeff]/.test(nickname)) {
+    throw errors.unprocessable('Field "nickname" contains illegal characters');
+  }
+  return nickname;
+}
+
+export function validateBoolean(value: unknown, field: string): boolean {
+  if (typeof value !== 'boolean') {
+    throw errors.unprocessable(`Field "${field}" must be a boolean`);
+  }
+  return value;
+}
+
+export function validateVisibility(value: unknown): 'default' | 'whitelist' | 'blacklist' {
+  if (value === 'default' || value === 'whitelist' || value === 'blacklist') return value;
+  throw errors.unprocessable('visibility must be one of: default, whitelist, blacklist');
+}
+
+/** Account ids for an article black/white list: unique positive integers. */
+export function validateUserIds(value: unknown): number[] {
+  if (!Array.isArray(value)) {
+    throw errors.unprocessable('Field "user_ids" must be an array');
+  }
+  if (value.length > 500) {
+    throw errors.unprocessable('Field "user_ids" exceeds 500 entries');
+  }
+  const ids = new Set<number>();
+  for (const item of value) {
+    if (typeof item !== 'number' || !Number.isInteger(item) || item < 1) {
+      throw errors.unprocessable('Field "user_ids" must contain positive integer ids');
+    }
+    ids.add(item);
+  }
+  return [...ids];
+}
+
+/** Ban length in days, or null for a permanent ban. */
+export function validateBanDays(value: unknown): number | null {
+  if (value === null) return null;
+  if (typeof value === 'number' && Number.isInteger(value) && value >= 1 && value <= 3650) {
+    return value;
+  }
+  throw errors.unprocessable('Field "days" must be an integer between 1 and 3650, or null for permanent');
+}
+
+export const COMMENT_MAX_LENGTH = 1000;
+
+export function validateComment(value: unknown): string {
+  if (typeof value !== 'string') {
+    throw errors.unprocessable('Field "content" must be a string');
+  }
+  const content = value.replace(/\r\n/g, '\n').trim();
+  if ([...content].length < 1) {
+    throw errors.unprocessable('Field "content" must not be empty');
+  }
+  if ([...content].length > COMMENT_MAX_LENGTH) {
+    throw errors.unprocessable(`Field "content" exceeds ${COMMENT_MAX_LENGTH} characters`);
+  }
+  if (/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f\u202a-\u202e\u2066-\u2069]/.test(content)) {
+    throw errors.unprocessable('Field "content" contains illegal characters');
+  }
+  return content;
+}
+
+export const LEVEL_COLORS = ['green', 'blue', 'red', 'pink'] as const;
+
+export function validateLevelName(value: unknown): string {
+  if (typeof value !== 'string') {
+    throw errors.unprocessable('Field "name" must be a string');
+  }
+  const name = value.replace(/\s+/g, ' ').trim();
+  if ([...name].length < 1 || [...name].length > 12) {
+    throw errors.unprocessable('Field "name" must be 1-12 characters');
+  }
+  if (/[\u0000-\u001f\u007f\u200b-\u200f\u202a-\u202e\u2066-\u2069\ufeff]/.test(name)) {
+    throw errors.unprocessable('Field "name" contains illegal characters');
+  }
+  return name;
+}
+
+export function validateLevelColor(value: unknown): string {
+  if (typeof value !== 'string' || !(LEVEL_COLORS as readonly string[]).includes(value)) {
+    throw errors.unprocessable('Field "color" must be one of green, blue, red, pink');
+  }
+  return value;
 }
 
 /** Normalise a user supplied TOTP code (some clients pad with spaces). */

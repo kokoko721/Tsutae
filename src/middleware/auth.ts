@@ -1,8 +1,9 @@
 /**
  * Authentication middlewares.
  *
- *  - requireAuth : session based (GitHub OAuth) — protects the reading UI/APIs.
- *  - upload checks: RFC 6238 TOTP based — protects the Muse upload API.
+ *  - requireAuth : session based (GitHub OAuth) — protects account/settings APIs.
+ *  - requireAuthOrPublicAccess : reading APIs; anonymous when the blog is public.
+ *  - upload checks: RFC 6238 TOTP based — protects the publishing API.
  *
  * The two mechanisms are deliberately independent (spec: 上传认证与网页登录认证
  * 相互独立).
@@ -11,15 +12,15 @@
  *    gateUploadRequest()  -> transport rules + rate limits (cheap, no state)
  *    authenticateTotp()   -> verifies the code AND atomically claims its step
  * The claim runs after the payload has validated, so a malformed request cannot
- * burn one of the agent's 30-second windows.
+ * burn one of the publisher's 30-second windows.
  */
 
 import type { AuthorizedUser, Env, SessionRow } from '../types';
 import { errors, maxUploadBytes } from '../utils/response';
 import { assertNoAuthInQuery, parseTotpCode } from '../utils/validation';
 import { claimStep, currentStep, loadSecret, verifyCode } from '../services/totp';
-import { requireSession } from '../services/session';
-import { getStatus } from '../services/config';
+import { bannedSession, optionalSession, requireSession } from '../services/session';
+import { getPublicAccess, getStatus } from '../services/config';
 import { LIMITS, clientKey, enforce, nativeLimit, peek } from './rate-limit';
 
 export interface AuthedContext {
@@ -29,6 +30,40 @@ export interface AuthedContext {
 
 export async function requireAuth(env: Env, request: Request): Promise<AuthedContext> {
   return requireSession(env, request);
+}
+
+/** Site settings and management belong to the administrator alone — with
+ *  registration open, a regular account must never reach them. */
+export async function requireAdmin(env: Env, request: Request): Promise<AuthedContext> {
+  const ctx = await requireSession(env, request);
+  if (ctx.user.role !== 'admin') throw errors.forbidden('Administrator only');
+  return ctx;
+}
+
+/**
+ * Reading gate: a signed-in account always passes; an anonymous visitor
+ * passes only while the administrator has enabled public access
+ * (「访问无需登录」 in settings). Returns null for an anonymous reader.
+ */
+export async function requireAuthOrPublicAccess(
+  env: Env,
+  request: Request
+): Promise<AuthedContext | null> {
+  const session = await optionalSession(env, request);
+  if (session) return session;
+  // A banned account holding its session sees the lock screen, not the
+  // reader — even while public access is on. (Signing out makes them a
+  // plain guest; public articles are public either way.)
+  if (await bannedSession(env, request)) {
+    throw errors.forbidden('This account has been banned.');
+  }
+  if (await getPublicAccess(env)) return null;
+  throw errors.unauthorized('Login required');
+}
+
+/** The black/white-list identity of a reading request. */
+export function viewerOf(ctx: AuthedContext | null): { userId: number | null; isAdmin: boolean } {
+  return { userId: ctx?.user.id ?? null, isAdmin: ctx?.user.role === 'admin' };
 }
 
 /** The upload API needs no web session, but the site must be initialized. */
@@ -76,7 +111,7 @@ export async function gateUploadRequest(env: Env, request: Request): Promise<voi
  * Stage 2 of upload auth: prove the code, then spend it.
  *
  * The cool-down bucket is keyed per client IP, so an attacker spamming wrong
- * codes cannot lock the legitimate agent out globally, while brute forcing
+ * codes cannot lock the legitimate publisher out globally, while brute forcing
  * 10^6 codes from one address stays impractical.
  */
 export async function authenticateTotp(env: Env, request: Request): Promise<{ step: number }> {
@@ -87,24 +122,34 @@ export async function authenticateTotp(env: Env, request: Request): Promise<{ st
   const ip = clientKey(request);
   const budget = LIMITS.totpFailures();
   const failBucket = `totp:fail:${ip}`;
+  const globalBudget = LIMITS.totpFailuresGlobal();
+  const globalFailBucket = 'totp:fail:global';
 
   // Read-only pre-check: a successful request must never consume the fail budget.
   const gate = await peek(env, failBucket, budget.limit);
   if (gate.blocked) {
     throw errors.locked(`Too many invalid TOTP codes. Cool-down ${gate.retryAfter}s.`);
   }
+  const globalGate = await peek(env, globalFailBucket, globalBudget.limit);
+  if (globalGate.blocked) {
+    throw errors.locked(`Too many invalid TOTP codes. Cool-down ${globalGate.retryAfter}s.`);
+  }
+  const recordFailure = async (): Promise<void> => {
+    await enforce(env, failBucket, budget.limit, budget.window);
+    await enforce(env, globalFailBucket, globalBudget.limit, globalBudget.window);
+  };
 
   let code: string;
   try {
     code = parseTotpCode(request.headers.get('X-TOTP-Code'));
   } catch (error) {
-    await enforce(env, failBucket, budget.limit, budget.window);
+    await recordFailure();
     throw error;
   }
 
   const matched = await verifyCode(stored.secret, code, currentStep());
   if (matched === null) {
-    await enforce(env, failBucket, budget.limit, budget.window);
+    await recordFailure();
     throw errors.unauthorized('Invalid TOTP code');
   }
   if (stored.lastUsedStep !== null && matched <= stored.lastUsedStep) {
