@@ -1,12 +1,12 @@
 <p align="center"><img src="public/assets/logo-banner.png" alt="Tsutae" width="480"></p>
 
-# Tsutae
+<p align="center"><a href="README.md">简体中文</a> | <a href="README.en.md">English</a></p>
 
-[简体中文](README.md) | [English](README.en.md)
+# Tsutae
 
 Tsutae is a personal blog that runs on Cloudflare Workers. Posts are Markdown, published through a publishing API; open the site and you read the latest post right away, with older posts filed by year, month, and day in the sidebar.
 
-It can be just for you, or you can turn on "Access without signing in" and let anyone read. The interface takes its cues from apple.com and its sibling sites (Newsroom, Apple ID / iCloud, and the Developer documentation).
+It can be just for you, or you can turn on "Access without signing in" and let anyone read. The interface is available in six languages: 简体中文 (Simplified Chinese), 繁體中文 (Traditional Chinese), 日本語 (Japanese), 한국어 (Korean), English, and Español (Spanish), and every account can pick its own. The interface takes its cues from apple.com and its sibling sites (Newsroom, Apple ID / iCloud, and the Developer documentation).
 
 ![Desktop interface in light mode](docs/images/desktop-light.png)
 

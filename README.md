@@ -1,12 +1,12 @@
 <p align="center"><img src="public/assets/logo-banner.png" alt="Tsutae" width="480"></p>
 
-# Tsutae
+<p align="center"><a href="README.md">简体中文</a> | <a href="README.en.md">English</a></p>
 
-[简体中文](README.md) | [English](README.en.md)
+# Tsutae
 
 Tsutae 是一个运行在 Cloudflare Workers 上的个人博客。文章是 Markdown，通过发布接口发表；打开网站就能直接读最新一篇，旧文章会按年月日放进侧栏。
 
-它可以只给自己看，也可以打开「访问无需登录」，让任何人都能进来读。界面借鉴 apple.com 及其附属网站（Newsroom、Apple ID / iCloud、Developer 文档）。
+它可以只给自己看，也可以打开「访问无需登录」，让任何人都能进来读。界面支持六种语言：简体中文、繁体中文、日本語、한국어、English、Español，每个账号可以选自己的语言。界面借鉴 apple.com 及其附属网站（Newsroom、Apple ID / iCloud、Developer 文档）。
 
 ![桌面端浅色界面](docs/images/desktop-light.png)
 
