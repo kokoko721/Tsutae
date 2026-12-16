@@ -39,7 +39,15 @@ export interface Bootstrap {
     github_id: string;
     avatar_url: string | null;
   } | null;
-  preferences: { timezone: string; theme: string; site_name: string };
+  preferences: {
+    timezone: string;
+    theme: string;
+    site_timezone: string;
+    site_theme: string;
+    own_timezone: string | null;
+    own_theme: string | null;
+    site_name: string;
+  };
   counts: { articles: number };
   totp: { provisioned: boolean; verified: boolean };
   server_time: number;
@@ -60,7 +68,13 @@ export async function getBootstrap(env: Env, request: Request): Promise<Bootstra
   // the blog is public, anonymous visitors see it. While the blog is private
   // an anonymous caller only ever sees the product's default name.
   const preferences = {
-    ...basePreferences,
+    // Effective values: the account's own override wins over the site's.
+    timezone: session?.user.pref_timezone ?? basePreferences.timezone,
+    theme: session?.user.pref_theme ?? basePreferences.theme,
+    site_timezone: basePreferences.timezone,
+    site_theme: basePreferences.theme,
+    own_timezone: session?.user.pref_timezone ?? null,
+    own_theme: session?.user.pref_theme ?? null,
     site_name:
       session || publicAccess
         ? ((await q.configGet(env, CONFIG_KEYS.siteName)) ?? DEFAULT_SITE_NAME)

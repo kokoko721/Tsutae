@@ -78,6 +78,8 @@ export async function getSettings(ctx: SettingsCtx): Promise<Response> {
         : null,
       github_id: user.github_id,
       avatar_url: user.avatar_url,
+      pref_theme: user.pref_theme,
+      pref_timezone: user.pref_timezone,
       bound_at: user.created_at,
     },
     totp: isAdmin

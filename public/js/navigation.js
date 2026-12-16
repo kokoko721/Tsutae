@@ -33,7 +33,7 @@ export function createNavigation(root, onSelect) {
     root.replaceChildren();
     const data = state.data;
     if (!data || data.years.length === 0) {
-      const empty = el('p', 'muted pad', '还没有文章。上传第一篇后这里会出现时间归档。');
+      const empty = el('p', 'muted pad', '还没有文章。上传第一篇后这里会出现时间归档');
       root.appendChild(empty);
       return;
     }

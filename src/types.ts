@@ -61,6 +61,9 @@ export interface AuthorizedUser {
   level_name: string | null;
   level_color: LevelColor | null;
   avatar_url: string | null;
+  /** Own theme/timezone overrides; null follows the site setting. */
+  pref_theme: string | null;
+  pref_timezone: string | null;
   banned_until: number | null;
   ban_permanent: number;
   created_at: number;

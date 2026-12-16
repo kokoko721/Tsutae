@@ -6,9 +6,9 @@
  * rejects any step whose prerequisites are unmet.
  */
 
-import { api } from './api.js?v=20261216i';
-import { renderQr, copyText } from './qr.js?v=20261216i';
-import { fillTimezoneSelect } from './ui.js?v=20261216i';
+import { api } from './api.js?v=20261216j';
+import { renderQr, copyText } from './qr.js?v=20261216j';
+import { fillTimezoneSelect } from './ui.js?v=20261216j';
 
 const PANELS = ['gate', '1', '2', '3', '4'];
 
@@ -138,7 +138,7 @@ export function initSetup({ onDone }) {
       await api.post('/api/setup/restart', { password: needsPassword ? value : '' });
       totp = null;
       await refresh();
-      say('已重置，请重新开始初始化。', 'ok');
+      say('已重置，请重新开始初始化', 'ok');
     } catch (error) {
       say(error.message, 'error');
     }
@@ -161,7 +161,7 @@ export function initSetup({ onDone }) {
       say('');
       totp = null;
       await ensureGenerated();
-      say('已生成新的密钥，请重新扫码保存。', 'ok');
+      say('已生成新的密钥，请重新扫码保存', 'ok');
     } catch (error) {
       say(error.message, 'error');
     }
@@ -169,12 +169,12 @@ export function initSetup({ onDone }) {
 
   document.getElementById('btn-copy-secret')?.addEventListener('click', async () => {
     if (!totp) return;
-    say((await copyText(totp.secret)) ? '密钥已复制到剪贴板。' : '复制失败，请手动选择复制。', 'ok');
+    say((await copyText(totp.secret)) ? '密钥已复制到剪贴板' : '复制失败，请手动选择复制', 'ok');
   });
 
   document.getElementById('btn-copy-uri')?.addEventListener('click', async () => {
     if (!totp) return;
-    say((await copyText(totp.otpauthUri)) ? 'otpauth URI 已复制。' : '复制失败，请手动选择复制。', 'ok');
+    say((await copyText(totp.otpauthUri)) ? 'otpauth URI 已复制' : '复制失败，请手动选择复制', 'ok');
   });
 
   document.getElementById('btn-next-2')?.addEventListener('click', async () => {
@@ -192,13 +192,13 @@ export function initSetup({ onDone }) {
     event.preventDefault();
     const input = document.getElementById('totp-code');
     const code = (input?.value ?? '').replace(/\D/g, '');
-    if (code.length !== 6) return say('请输入 6 位动态码。', 'error');
+    if (code.length !== 6) return say('请输入 6 位动态码', 'error');
     try {
       say('');
       const res = await api.post('/api/setup/totp/verify', { code });
       if (input) input.value = '';
       await refresh();
-      say(res.message ?? '验证通过。', 'ok');
+      say(res.message ?? '验证通过', 'ok');
     } catch (error) {
       say(error.message, 'error');
     }
@@ -211,7 +211,7 @@ export function initSetup({ onDone }) {
     try {
       say('');
       const res = await api.post('/api/setup/complete', { timezone, theme });
-      say(res.message ?? '初始化完成。', 'ok');
+      say(res.message ?? '初始化完成', 'ok');
       onDone();
     } catch (error) {
       say(error.message, 'error');

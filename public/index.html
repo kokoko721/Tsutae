@@ -8,15 +8,15 @@
 <meta name="theme-color" media="(prefers-color-scheme: light)" content="#ffffff">
 <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#000000">
 <title>Tsutae</title>
-<link rel="icon" href="/favicon.ico?v=20261216i" sizes="any">
-<link rel="icon" href="/assets/favicon.png?v=20261216i" type="image/png" sizes="512x512">
-<link rel="apple-touch-icon" href="/assets/favicon.png?v=20261216i">
-<link rel="stylesheet" href="/vendor/hljs-github.css?v=20261216i" id="hljs-light">
-<link rel="stylesheet" href="/vendor/hljs-github-dark.css?v=20261216i" id="hljs-dark" disabled>
-<link rel="stylesheet" href="/css/style.css?v=20261216i">
+<link rel="icon" href="/favicon.ico?v=20261216j" sizes="any">
+<link rel="icon" href="/assets/favicon.png?v=20261216j" type="image/png" sizes="512x512">
+<link rel="apple-touch-icon" href="/assets/favicon.png?v=20261216j">
+<link rel="stylesheet" href="/vendor/hljs-github.css?v=20261216j" id="hljs-light">
+<link rel="stylesheet" href="/vendor/hljs-github-dark.css?v=20261216j" id="hljs-dark" disabled>
+<link rel="stylesheet" href="/css/style.css?v=20261216j">
 </head>
 <body>
-<noscript><p class="noscript">该站点需要启用 JavaScript 才能阅读。</p></noscript>
+<noscript><p class="noscript">该站点需要启用 JavaScript 才能阅读</p></noscript>
 
 <!-- boot / errors. The Worker drops the signed-in GitHub avatar in at the
      marker below before serving this document; signed out, the dots are
@@ -48,7 +48,7 @@
   <div class="wizard-card">
     <header class="wizard-head">
       <h1>初始化 Tsutae</h1>
-      <p class="muted">该流程只会执行一次，完成后无法重新初始化。</p>
+      <p class="muted">该流程只会执行一次，完成后无法重新初始化</p>
       <ol id="wizard-rail" class="wizard-rail">
         <li data-step="0">验证</li>
         <li data-step="1">GitHub 授权</li>
@@ -61,13 +61,13 @@
     <!-- gate -->
     <div class="wizard-panel" data-panel="gate">
       <div id="gate-none" hidden>
-        <p>尚未配置初始化密码，可直接开始。</p>
+        <p>尚未配置初始化密码，可直接开始</p>
         <button class="btn primary" id="btn-start">开始初始化</button>
       </div>
       <form id="gate-form" hidden>
         <label for="gate-password">初始化密码</label>
         <input id="gate-password" type="password" autocomplete="off" spellcheck="false" required>
-        <p class="hint">此密码由部署者写入 KV，仅用于保护首次初始化，不是日常登录密码。</p>
+        <p class="hint">此密码由部署者写入 KV，仅用于保护首次初始化，不是日常登录密码</p>
         <button class="btn primary" type="submit">进入向导</button>
       </form>
       <p class="hint"><a href="#" id="btn-restart-setup">清除未完成的初始化数据并重来</a></p>
@@ -77,7 +77,7 @@
     <div class="wizard-panel" data-panel="1" hidden>
       <h2>绑定 GitHub 账号</h2>
       <p id="oauth-bound" hidden>已绑定：<strong></strong></p>
-      <p class="muted">站点今后只允许该数字 ID 对应的账号登录。用户名改名不影响身份。</p>
+      <p class="muted">站点今后只允许该数字 ID 对应的账号登录。用户名改名不影响身份</p>
       <a class="btn primary" id="btn-oauth" href="/api/setup/github/start">前往 GitHub 授权</a>
       <button class="btn" id="btn-next-1" type="button" disabled>下一步</button>
     </div>
@@ -85,7 +85,7 @@
     <!-- step 2 totp secret -->
     <div class="wizard-panel" data-panel="2" hidden>
       <h2>生成上传用 TOTP 密钥</h2>
-      <p class="muted">该密钥用于通过发布接口发表文章，与你验证器中的码同源。</p>
+      <p class="muted">该密钥用于通过发布接口发表文章，与你验证器中的码同源</p>
       <div class="totp-grid">
         <div id="qr-box" class="qr-box" aria-label="TOTP 二维码"></div>
         <div class="totp-data">
@@ -98,14 +98,14 @@
           <button class="btn small ghost" id="btn-regen-totp" type="button">重新生成</button>
         </div>
       </div>
-      <p class="warn">请妥善保存此密钥，不要把它分享给任何人。二维码与密钥均在本机生成，不会发送到任何第三方服务。</p>
+      <p class="warn">请妥善保存此密钥，不要把它分享给任何人。二维码与密钥均在本机生成，不会发送到任何第三方服务</p>
       <button class="btn primary" id="btn-next-2" type="button">下一步</button>
     </div>
 
     <!-- step 3 verify -->
     <div class="wizard-panel" data-panel="3" hidden>
       <h2>验证 TOTP</h2>
-      <p class="muted">请输入验证器当前显示的 6 位动态码。</p>
+      <p class="muted">请输入验证器当前显示的 6 位动态码</p>
       <form id="totp-verify-form">
         <input id="totp-code" inputmode="numeric" autocomplete="one-time-code" maxlength="6" pattern="[0-9]*" placeholder="000000" required>
         <button class="btn primary" type="submit">验证</button>
@@ -123,7 +123,7 @@
         <option value="light">浅色模式</option>
         <option value="dark">深色模式</option>
       </select>
-      <p class="hint">所有时间以 UTC 存储，归档按上传时间与所选时区显示。</p>
+      <p class="hint">所有时间以 UTC 存储，归档按上传时间与所选时区显示</p>
       <button class="btn primary" id="btn-finish" type="button">完成初始化</button>
     </div>
 
@@ -177,8 +177,8 @@
               </div>
             </div>
           </div>
-          <p id="comment-login-hint" hidden>登录后可以参与讨论。<a href="/auth/github/start">GitHub 登录</a></p>
-          <p id="comment-closed-hint" hidden>这篇文章的评论区已关闭。</p>
+          <p id="comment-login-hint" hidden>登录后可以参与讨论<a href="/auth/github/start">GitHub 登录</a></p>
+          <p id="comment-closed-hint" hidden>这篇文章的评论区已关闭</p>
           <div id="comment-list"></div>
           <button class="expand-comments" id="btn-expand-comments" type="button" hidden></button>
         </section>
@@ -224,17 +224,34 @@
         </div>
       </section>
 
+      <section class="setting-block rows" id="personal-settings-block">
+        <div class="setting-row">
+          <label for="set-own-theme">主题</label>
+          <select id="set-own-theme">
+            <option value="">跟随站点</option>
+            <option value="system">跟随系统</option>
+            <option value="light">浅色模式</option>
+            <option value="dark">深色模式</option>
+          </select>
+        </div>
+        <div class="setting-row">
+          <label for="set-own-tz">时区</label>
+          <select id="set-own-tz"></select>
+        </div>
+        <button class="nav-row" id="row-comment-history" type="button"><span>评论足迹</span><svg class="row-chevron" width="8" height="14" viewBox="0 0 8 14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M1.5 1.5 6.5 7l-5 5.5"/></svg></button>
+      </section>
+
       <section class="setting-block rows" id="site-settings-block">
         <div class="setting-row">
           <label for="set-title">标题</label>
           <input id="set-title" type="text" maxlength="80" autocomplete="off" enterkeyhint="done">
         </div>
         <div class="setting-row">
-          <label for="set-tz">时区</label>
+          <label for="set-tz">站点时区</label>
           <select id="set-tz"></select>
         </div>
         <div class="setting-row">
-          <label for="set-theme">主题</label>
+          <label for="set-theme">站点主题</label>
           <select id="set-theme">
             <option value="system">跟随系统</option>
             <option value="light">浅色模式</option>
@@ -266,7 +283,7 @@
           <button class="btn" id="btn-rotate-totp" type="button">重新生成 TOTP 密钥</button>
         </div>
         <div id="rotate-flow" hidden>
-          <p class="hint">第 1 步：用<strong>当前</strong>密钥的 6 位码确认身份。</p>
+          <p class="hint">第 1 步：用<strong>当前</strong>密钥的 6 位码确认身份</p>
           <form id="rotate-confirm">
             <input id="rotate-current" inputmode="numeric" maxlength="6" placeholder="当前动态码" autocomplete="one-time-code" required>
             <button class="btn primary" type="submit">确认</button>
@@ -280,7 +297,7 @@
                 <button class="btn small" id="btn-copy-rotate" type="button">复制新密钥</button>
               </div>
             </div>
-            <p class="hint">第 2 步：用<strong>新</strong>密钥的码完成替换。</p>
+            <p class="hint">第 2 步：用<strong>新</strong>密钥的码完成替换</p>
             <form id="rotate-verify">
               <input id="rotate-new" inputmode="numeric" maxlength="6" placeholder="新动态码" autocomplete="one-time-code" required>
               <button class="btn primary" type="submit">完成替换</button>
@@ -312,7 +329,7 @@
         <input id="article-search" type="search" placeholder="搜索文章" autocomplete="off">
       </div>
       <section class="setting-block rows list-block" id="article-list"></section>
-      <p class="panel-empty" id="article-list-empty" hidden>还没有文章。</p>
+      <p class="panel-empty" id="article-list-empty" hidden>还没有文章</p>
      </div>
 
      <!-- one article: visibility + delete -->
@@ -342,11 +359,11 @@
           <button class="switch" id="article-comments-switch" type="button" role="switch" aria-checked="true" aria-label="允许评论"><span class="switch-thumb"></span></button>
         </div>
       </section>
-      <p class="panel-hint">关闭后这篇文章不显示评论，也不能发表新评论；点赞不受影响。需要先在设置里开启「文章互动」。</p>
+      <p class="panel-hint">关闭后这篇文章不显示评论，也不能发表新评论；点赞不受影响。需要先在设置里开启「文章互动」</p>
       <section class="setting-block rows">
         <button class="danger-row" id="btn-delete-article" type="button">删除文章</button>
         <div class="confirm-box" id="delete-article-confirm" hidden>
-          <p>删除后文章和它的黑白名单都会消失，无法恢复。</p>
+          <p>删除后文章和它的黑白名单都会消失，无法恢复</p>
           <div class="confirm-actions">
             <button class="btn" id="btn-cancel-delete-article" type="button">取消</button>
             <button class="btn danger-fill" id="btn-confirm-delete-article" type="button">删除</button>
@@ -385,7 +402,7 @@
         <input id="user-search" type="search" placeholder="搜索 ID、用户名或昵称" autocomplete="off">
       </div>
       <section class="setting-block rows list-block" id="user-list"></section>
-      <p class="panel-empty" id="user-list-empty" hidden>没有找到用户。</p>
+      <p class="panel-empty" id="user-list-empty" hidden>没有找到用户</p>
      </div>
 
      <!-- one user: ban + delete -->
@@ -410,7 +427,7 @@
       </section>
       <h2 class="panel-heading">设置层级</h2>
       <section class="setting-block rows" id="level-options"></section>
-      <p class="panel-hint" id="level-options-hint">注册的用户默认是普通用户。自定义层级在「用户管理 → 用户层级」里新增；设为管理员会同时给予管理员权限。</p>
+      <p class="panel-hint" id="level-options-hint">注册的用户默认是普通用户。自定义层级在「用户管理 → 用户层级」里新增；设为管理员会同时给予管理员权限</p>
       <h2 class="panel-heading">封锁</h2>
       <section class="setting-block rows" id="ban-options">
         <button class="check-row" type="button" data-ban-days="1"><span class="check-main">封锁 1 天</span></button>
@@ -419,11 +436,11 @@
         <button class="check-row danger-text" type="button" data-ban-days="permanent"><span class="check-main">永久封锁</span></button>
         <button class="check-row" id="btn-unban-user" type="button" hidden><span class="check-main">解除封锁</span></button>
       </section>
-      <p class="panel-hint">封锁立即生效，封锁期间该账号无法使用，登录后只会看到封锁提示。</p>
+      <p class="panel-hint">封锁立即生效，封锁期间该账号无法使用，登录后只会看到封锁提示</p>
       <section class="setting-block rows">
         <button class="danger-row" id="btn-delete-user" type="button">彻底删除用户</button>
         <div class="confirm-box" id="delete-user-confirm" hidden>
-          <p>删除后该账号、它的登录状态和黑白名单记录都会消失，无法恢复。</p>
+          <p>删除后该账号、它的登录状态和黑白名单记录都会消失，无法恢复</p>
           <div class="confirm-actions">
             <button class="btn" id="btn-cancel-delete-user" type="button">取消</button>
             <button class="btn danger-fill" id="btn-confirm-delete-user" type="button">删除</button>
@@ -435,7 +452,7 @@
      <!-- user levels -->
      <div class="settings-panel" id="panel-levels" hidden>
       <section class="setting-block rows list-block" id="level-list"></section>
-      <p class="panel-empty" id="level-list-empty" hidden>还没有自定义层级。普通用户没有图标，管理员是金色图标。</p>
+      <p class="panel-empty" id="level-list-empty" hidden>还没有自定义层级。普通用户没有图标，管理员是金色图标</p>
       <section class="setting-block rows">
         <button class="nav-row" id="btn-new-level" type="button">
           <span class="nav-row-label">新增层级</span>
@@ -461,7 +478,7 @@
       <section class="setting-block rows" id="level-delete-block" hidden>
         <button class="danger-row" id="btn-delete-level" type="button">删除层级</button>
         <div class="confirm-box" id="delete-level-confirm" hidden>
-          <p>删除后，这个层级的用户会变回普通用户。</p>
+          <p>删除后，这个层级的用户会变回普通用户</p>
           <div class="confirm-actions">
             <button class="btn" id="btn-cancel-delete-level" type="button">取消</button>
             <button class="btn danger-fill" id="btn-confirm-delete-level" type="button">删除</button>
@@ -469,15 +486,21 @@
         </div>
       </section>
      </div>
+
+     <div class="settings-panel" id="panel-comments" hidden>
+      <section class="setting-block rows" id="comment-history-list"></section>
+      <p class="panel-empty" id="comment-history-empty" hidden>还没有发表过评论</p>
+      <button class="btn ghost" id="btn-more-comments" type="button" hidden>加载更多</button>
+     </div>
     </div>
   </div>
 </div>
 
 <!-- vendored browser libraries (all served from this origin, no CDN) -->
-<script src="/vendor/marked.min.js?v=20261216i"></script>
-<script src="/vendor/purify.min.js?v=20261216i"></script>
-<script src="/vendor/highlight.min.js?v=20261216i"></script>
-<script src="/vendor/qrcode-generator.js?v=20261216i"></script>
-<script type="module" src="/js/app.js?v=20261216i"></script>
+<script src="/vendor/marked.min.js?v=20261216j"></script>
+<script src="/vendor/purify.min.js?v=20261216j"></script>
+<script src="/vendor/highlight.min.js?v=20261216j"></script>
+<script src="/vendor/qrcode-generator.js?v=20261216j"></script>
+<script type="module" src="/js/app.js?v=20261216j"></script>
 </body>
 </html>

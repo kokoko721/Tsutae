@@ -6,9 +6,9 @@
  * account sees its own account row and sign-out.
  */
 
-import { api } from './api.js?v=20261216i';
-import { renderQr, copyText } from './qr.js?v=20261216i';
-import { applySiteTitle, applyTheme, fillTimezoneSelect, notify } from './ui.js?v=20261216i';
+import { api } from './api.js?v=20261216j';
+import { renderQr, copyText } from './qr.js?v=20261216j';
+import { applySiteTitle, applyTheme, fillTimezoneSelect, notify } from './ui.js?v=20261216j';
 
 const $ = (id) => document.getElementById(id);
 let stagedSecret = null;
@@ -26,6 +26,9 @@ let levelsCache = [];
 let currentLevel = null;
 let defaultReaders = { mode: 'site', user_ids: [], level_ids: [] };
 let levelColor = 'blue';
+let siteTheme = 'system';
+let siteTimezone = 'Etc/GMT-8';
+let commentOffset = 0;
 
 function escapeHtml(text) {
   return String(text).replace(/[&<>"']/g, (c) => ({
@@ -101,6 +104,7 @@ const LEVELS = {
   user: { panel: 'panel-user', title: '用户', back: 'users', backLabel: '用户管理' },
   levels: { panel: 'panel-levels', title: '用户层级', back: 'users', backLabel: '用户管理' },
   level: { panel: 'panel-level', title: '层级', back: 'levels', backLabel: '用户层级' },
+  comments: { panel: 'panel-comments', title: '评论足迹', back: 'home', backLabel: '设置' },
 };
 
 function showLevel(name) {
@@ -127,12 +131,12 @@ const MODE_LABELS = {
   level_blacklist: '层级黑名单',
 };
 const MODE_HINTS = {
-  site: '按站点规则：开启「访问无需登录」时任何人可看，否则登录后可看。',
-  default: '按「默认允许的读者」的设置决定谁可以看这篇文章。',
-  user_whitelist: '只有你和下面勾选的用户可以看，其他人连标题都看不到。',
-  user_blacklist: '下面勾选的用户看不到；未登录的游客也看不到，其他登录用户可以看。',
-  level_whitelist: '只有你和下面勾选层级的用户可以看，其他人连标题都看不到。',
-  level_blacklist: '下面勾选层级的用户看不到；未登录的游客也看不到，其他登录用户可以看。',
+  site: '按站点规则：开启「访问无需登录」时任何人可看，否则登录后可看',
+  default: '按「默认允许的读者」的设置决定谁可以看这篇文章',
+  user_whitelist: '只有你和下面勾选的用户可以看，其他人连标题都看不到',
+  user_blacklist: '下面勾选的用户看不到；未登录的游客也看不到，其他登录用户可以看',
+  level_whitelist: '只有你和下面勾选层级的用户可以看，其他人连标题都看不到',
+  level_blacklist: '下面勾选层级的用户看不到；未登录的游客也看不到，其他登录用户可以看',
 };
 const articleMode = (a) =>
   a.visibility === 'default' ? 'default' : `${a.acl_kind ?? 'user'}_${a.visibility}`;
@@ -203,7 +207,7 @@ function paintAclPicker(list, kind, chosenIds, onToggle) {
       list.append(aclLevelRow(level, chosen.has(level.id), () => onToggle(level.id)));
     }
     if (levelsCache.length === 0) {
-      list.append(el('p', 'panel-empty', '还没有自定义层级。在「用户管理 → 用户层级」里新增。'));
+      list.append(el('p', 'panel-empty', '还没有自定义层级。在「用户管理 → 用户层级」里新增'));
     }
     return;
   }
@@ -212,7 +216,7 @@ function paintAclPicker(list, kind, chosenIds, onToggle) {
     list.append(aclUserRow(user, chosen.has(user.id), () => onToggle(user.id)));
   }
   if (list.childElementCount === 0) {
-    list.append(el('p', 'panel-empty', '还没有注册用户。开启「允许注册」后，用户会出现在这里。'));
+    list.append(el('p', 'panel-empty', '还没有注册用户。开启「允许注册」后，用户会出现在这里'));
   }
 }
 
@@ -332,7 +336,7 @@ function paintDefaultReaders() {
     btn.classList.toggle('selected', btn.dataset.mode === defaultReaders.mode);
   }
   $('default-readers-hint').textContent =
-    '没有单独设置黑白名单的文章，按这里决定谁可以看。' + MODE_HINTS[defaultReaders.mode];
+    '没有单独设置黑白名单的文章，按这里决定谁可以看' + MODE_HINTS[defaultReaders.mode];
   const list = $('default-readers-list');
   const showList = defaultReaders.mode !== 'site';
   const kind = defaultReaders.mode.startsWith('level_') ? 'level' : 'user';
@@ -453,7 +457,7 @@ function paintLevelOptions() {
         const res = await api.patch(`/api/admin/users/${user.id}/level`, { level: option.value });
         currentUser = res.user;
         paintUserDetail();
-        notify(`已设为${option.name}。`, 'ok');
+        notify(`已设为${option.name}`, 'ok');
       } catch (error) {
         notify(error.message, 'error');
       }
@@ -461,8 +465,8 @@ function paintLevelOptions() {
     box.append(row);
   }
   $('level-options-hint').textContent = isSelf
-    ? '不能修改自己的层级。'
-    : '注册的用户默认是普通用户。自定义层级在「用户管理 → 用户层级」里新增；设为管理员会同时给予管理员权限。';
+    ? '不能修改自己的层级'
+    : '注册的用户默认是普通用户。自定义层级在「用户管理 → 用户层级」里新增；设为管理员会同时给予管理员权限';
 }
 
 function paintLevels() {
@@ -586,8 +590,12 @@ async function refresh(onSaved) {
       avatar.hidden = true;
     }
     $('set-title').value = res.settings.site_name ?? 'Tsutae';
+    siteTheme = res.settings.theme;
+    siteTimezone = res.settings.timezone;
     fillTimezoneSelect($('set-tz'), res.settings.timezone);
     $('set-theme').value = res.settings.theme;
+    $('set-own-theme').value = res.account.pref_theme ?? '';
+    fillTimezoneSelect($('set-own-tz'), res.account.pref_timezone, true);
     paintSwitch('set-public-access', res.settings.public_access);
     paintSwitch('set-allow-registration', res.settings.allow_registration);
     paintSwitch('set-interactions', res.settings.interactions_enabled);
@@ -653,7 +661,7 @@ export function bindSettingsEvents({ onSaved, onSignedOut }) {
   $('set-title')?.addEventListener('change', (event) => {
     const title = event.target.value.trim();
     if (!title) {
-      notify('标题不能为空。', 'error');
+      notify('标题不能为空', 'error');
       refresh(onSaved);
       return;
     }
@@ -665,9 +673,64 @@ export function bindSettingsEvents({ onSaved, onSignedOut }) {
   });
   $('set-tz')?.addEventListener('change', (event) => patchPreferences({ timezone: event.target.value }));
   $('set-theme')?.addEventListener('change', (event) => {
-    applyTheme(event.target.value);
+    siteTheme = event.target.value;
+    if (!account?.pref_theme) applyTheme(event.target.value);
     patchPreferences({ theme: event.target.value });
   });
+  // Own theme/timezone: only this account, null follows the site.
+  async function patchOwnPreferences(patch) {
+    try {
+      const res = await api.patch('/api/me', patch);
+      account = { ...account, ...res.user };
+      applyTheme(account.pref_theme ?? siteTheme);
+      onSaved?.({ timezone: account.pref_timezone ?? siteTimezone });
+    } catch (error) {
+      notify(error.message, 'error');
+      refresh(onSaved);
+    }
+  }
+  $('set-own-theme')?.addEventListener('change', (event) =>
+    patchOwnPreferences({ theme: event.target.value || null }));
+  $('set-own-tz')?.addEventListener('change', (event) =>
+    patchOwnPreferences({ timezone: event.target.value || null }));
+
+  // 评论足迹： own comments, click through to the article.
+  async function loadCommentHistory(reset) {
+    if (reset) {
+      commentOffset = 0;
+      $('comment-history-list').replaceChildren();
+    }
+    const res = await api.get(`/api/me/comments?offset=${commentOffset}`);
+    const list = $('comment-history-list');
+    for (const comment of res.comments ?? []) {
+      const row = el('button', 'nav-row comment-history-row');
+      row.type = 'button';
+      const main = el('span', 'comment-history-main');
+      main.append(el('span', 'comment-history-content', comment.content));
+      main.append(el('span', 'comment-history-meta',
+        `${comment.parent_id ? '回复 · ' : ''}${comment.article_title} · ${formatDate(comment.created_at)}`));
+      row.append(main);
+      row.insertAdjacentHTML('beforeend', CHEVRON_SVG);
+      row.addEventListener('click', () => {
+        closeSettings();
+        location.hash = `#/article/${comment.article_id}`;
+      });
+      list.append(row);
+    }
+    commentOffset = res.next_offset ?? commentOffset;
+    $('comment-history-empty').hidden = list.children.length > 0;
+    $('btn-more-comments').hidden = !res.has_more;
+  }
+  $('row-comment-history')?.addEventListener('click', async () => {
+    showLevel('comments');
+    try {
+      await loadCommentHistory(true);
+    } catch (error) {
+      notify(error.message, 'error');
+    }
+  });
+  $('btn-more-comments')?.addEventListener('click', () =>
+    loadCommentHistory(false).catch((error) => notify(error.message, 'error')));
   for (const [id, key] of [
     ['set-public-access', 'public_access'],
     ['set-allow-registration', 'allow_registration'],
@@ -753,7 +816,7 @@ export function bindSettingsEvents({ onSaved, onSignedOut }) {
         comments_enabled: next,
       });
       currentArticle.comments_enabled = res.article.comments_enabled;
-      notify(next ? '评论区已开启。' : '评论区已关闭。', 'ok');
+      notify(next ? '评论区已开启' : '评论区已关闭', 'ok');
       savedCallback?.({ articles_changed: true });
     } catch (error) {
       paintSwitch('article-comments-switch', !next);
@@ -771,7 +834,7 @@ export function bindSettingsEvents({ onSaved, onSignedOut }) {
   $('btn-confirm-delete-article')?.addEventListener('click', async () => {
     try {
       await api.delete(`/api/admin/articles/${encodeURIComponent(currentArticle.id)}`);
-      notify('文章已删除。', 'ok');
+      notify('文章已删除', 'ok');
       savedCallback?.({ articles_changed: true });
       showLevel('articles');
       await loadArticles();
@@ -802,16 +865,16 @@ export function bindSettingsEvents({ onSaved, onSignedOut }) {
   $('btn-save-level')?.addEventListener('click', async () => {
     const name = $('level-name-input').value.trim();
     if (!name) {
-      notify('先给层级起个名字。', 'error');
+      notify('先给层级起个名字', 'error');
       return;
     }
     try {
       if (currentLevel) {
         await api.patch(`/api/admin/levels/${currentLevel.id}`, { name, color: levelColor });
-        notify('层级已保存。', 'ok');
+        notify('层级已保存', 'ok');
       } else {
         await api.post('/api/admin/levels', { name, color: levelColor });
-        notify('层级已新增。', 'ok');
+        notify('层级已新增', 'ok');
       }
       await loadLevels();
       paintLevels();
@@ -831,7 +894,7 @@ export function bindSettingsEvents({ onSaved, onSignedOut }) {
   $('btn-confirm-delete-level')?.addEventListener('click', async () => {
     try {
       await api.delete(`/api/admin/levels/${currentLevel.id}`);
-      notify('层级已删除，成员变回普通用户。', 'ok');
+      notify('层级已删除，成员变回普通用户', 'ok');
       await loadLevels();
       paintLevels();
       showLevel('levels');
@@ -853,7 +916,7 @@ export function bindSettingsEvents({ onSaved, onSignedOut }) {
         const res = await api.post(`/api/admin/users/${currentUser.id}/ban`, { days });
         currentUser = res.user;
         paintUserDetail();
-        notify(days === null ? '已永久封锁。' : `已封锁 ${days} 天。`, 'ok');
+        notify(days === null ? '已永久封锁' : `已封锁 ${days} 天`, 'ok');
       } catch (error) {
         notify(error.message, 'error');
       }
@@ -864,7 +927,7 @@ export function bindSettingsEvents({ onSaved, onSignedOut }) {
       const res = await api.post(`/api/admin/users/${currentUser.id}/unban`, {});
       currentUser = res.user;
       paintUserDetail();
-      notify('已解除封锁。', 'ok');
+      notify('已解除封锁', 'ok');
     } catch (error) {
       notify(error.message, 'error');
     }
@@ -880,7 +943,7 @@ export function bindSettingsEvents({ onSaved, onSignedOut }) {
   $('btn-confirm-delete-user')?.addEventListener('click', async () => {
     try {
       await api.delete(`/api/admin/users/${currentUser.id}`);
-      notify('用户已删除。', 'ok');
+      notify('用户已删除', 'ok');
       showLevel('users');
       await loadUsers();
     } catch (error) {
@@ -892,7 +955,7 @@ export function bindSettingsEvents({ onSaved, onSignedOut }) {
   async function saveNickname() {
     const nickname = $('set-nickname-input').value.trim();
     if (!nickname) {
-      notify('昵称不能为空。', 'error');
+      notify('昵称不能为空', 'error');
       return;
     }
     try {
@@ -900,7 +963,7 @@ export function bindSettingsEvents({ onSaved, onSignedOut }) {
       account = { ...account, nickname: res.user.nickname, role: res.user.role };
       paintAccount();
       setNicknameEditing(false);
-      notify('昵称已更新。', 'ok');
+      notify('昵称已更新', 'ok');
     } catch (error) {
       notify(error.message, 'error');
     }
@@ -936,7 +999,7 @@ export function bindSettingsEvents({ onSaved, onSignedOut }) {
 
   $('btn-copy-rotate')?.addEventListener('click', async () => {
     if (!stagedSecret) return;
-    notify((await copyText(stagedSecret.secret)) ? '新密钥已复制。' : '复制失败，请手动选择。', 'ok');
+    notify((await copyText(stagedSecret.secret)) ? '新密钥已复制' : '复制失败，请手动选择', 'ok');
   });
 
   $('rotate-verify')?.addEventListener('submit', async (event) => {
@@ -957,7 +1020,7 @@ export function bindSettingsEvents({ onSaved, onSignedOut }) {
   $('btn-rotate-cancel')?.addEventListener('click', async () => {
     try {
       await api.post('/api/settings/totp/rotate/cancel', {});
-      notify('已取消轮换，原密钥继续有效。', 'ok');
+      notify('已取消轮换，原密钥继续有效', 'ok');
     } catch (error) {
       notify(error.message, 'error');
     }
@@ -975,10 +1038,10 @@ export function bindSettingsEvents({ onSaved, onSignedOut }) {
   });
 
   $('btn-signout-all')?.addEventListener('click', async () => {
-    if (!window.confirm('注销所有设备？当前登录也会失效。')) return;
+    if (!window.confirm('注销所有设备？当前登录也会失效')) return;
     try {
       const res = await api.post('/api/logout-all', {});
-      notify(`已注销 ${res.revoked} 个会话。`, 'ok');
+      notify(`已注销 ${res.revoked} 个会话`, 'ok');
       onSignedOut?.();
     } catch (error) {
       notify(error.message, 'error');

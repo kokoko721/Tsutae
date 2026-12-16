@@ -6,11 +6,11 @@
  * that navigation. No categories, no tags, no multi-level sections.
  */
 
-import { api } from './api.js?v=20261216i';
-import { renderMarkdown } from './markdown.js?v=20261216i';
-import { createNavigation } from './navigation.js?v=20261216i';
-import { applySiteTitle, applyTheme, fatal, notify, show, timezoneLabel } from './ui.js?v=20261216i';
-import { bindSettingsEvents, closeSettings, openSettings } from './settings.js?v=20261216i';
+import { api } from './api.js?v=20261216j';
+import { renderMarkdown } from './markdown.js?v=20261216j';
+import { createNavigation } from './navigation.js?v=20261216j';
+import { applySiteTitle, applyTheme, fatal, notify, show, timezoneLabel } from './ui.js?v=20261216j';
+import { bindSettingsEvents, closeSettings, openSettings } from './settings.js?v=20261216j';
 
 const $ = (id) => document.getElementById(id);
 
@@ -200,7 +200,7 @@ function paintInteractions() {
   if (commentsOpen && data.comments.length === 0) {
     const empty = document.createElement('p');
     empty.className = 'comment-empty';
-    empty.textContent = '还没有评论。';
+    empty.textContent = '还没有评论';
     list.append(empty);
   }
   // Collapsed, the section shows the newest three top-level comments.
@@ -291,7 +291,7 @@ function commentNode(comment, isReply) {
   }
   likeBtn.addEventListener('click', async () => {
     if (!state.authenticated) {
-      notify('登录后可以点赞。', 'info');
+      notify('登录后可以点赞', 'info');
       return;
     }
     try {
@@ -311,7 +311,7 @@ function commentNode(comment, isReply) {
   replyBtn.textContent = '回复';
   replyBtn.addEventListener('click', () => {
     if (!state.authenticated) {
-      notify('登录后可以回复。', 'info');
+      notify('登录后可以回复', 'info');
       return;
     }
     state.replyTarget =
@@ -340,7 +340,7 @@ function commentNode(comment, isReply) {
         }
         state.interactions.comment_count = res.comment_count;
         paintInteractions();
-        notify('评论已删除。', 'ok');
+        notify('评论已删除', 'ok');
       } catch (error) {
         notify(error.message, 'error');
       }
@@ -449,7 +449,7 @@ function wireInteractions() {
   );
   $('btn-like')?.addEventListener('click', async () => {
     if (!state.authenticated) {
-      notify('登录后可以点赞。', 'info');
+      notify('登录后可以点赞', 'info');
       return;
     }
     try {
@@ -511,19 +511,19 @@ function updatePager(articleId) {
 }
 
 const DENY_TEXT = {
-  github_error: 'GitHub 授权未完成，请重试。',
-  missing_params: '授权回调不完整，请重试。',
-  invalid_state: '授权状态已失效，请重新登录。',
-  exchange_failed: '与 GitHub 交换授权失败，请重试。',
-  already_initialized: '站点已经初始化完成。',
-  setup_expired: '初始化会话已过期，请重新开始。',
-  already_bound: '已有其他 GitHub 账号绑定了本站。',
-  bind_failed: '绑定 GitHub 账号失败，请重试。',
-  not_registered: '该 GitHub 账号尚未注册，且站点未开放注册。',
-  register_failed: '创建账号失败，请重试。',
+  github_error: 'GitHub 授权未完成，请重试',
+  missing_params: '授权回调不完整，请重试',
+  invalid_state: '授权状态已失效，请重新登录',
+  exchange_failed: '与 GitHub 交换授权失败，请重试',
+  already_initialized: '站点已经初始化完成',
+  setup_expired: '初始化会话已过期，请重新开始',
+  already_bound: '已有其他 GitHub 账号绑定了本站',
+  bind_failed: '绑定 GitHub 账号失败，请重试',
+  not_registered: '该 GitHub 账号尚未注册，且站点未开放注册',
+  register_failed: '创建账号失败，请重试',
 };
 function denyText(code) {
-  return DENY_TEXT[code] ?? '登录未完成，请重试。';
+  return DENY_TEXT[code] ?? '登录未完成，请重试';
 }
 
 let loadSeq = 0;
@@ -603,7 +603,7 @@ async function step(delta) {
     target = state.list[state.index + delta];
   }
   if (target) location.hash = `#/article/${target.id}`;
-  else notify(delta > 0 ? '已经是最后一篇了。' : '这已经是最新的文章。', 'info');
+  else notify(delta > 0 ? '已经是最后一篇了' : '这已经是最新的文章', 'info');
 }
 
 // --------------------------------------------------------------------------
@@ -649,11 +649,8 @@ function wireApp() {
     setArchiveOpen(!$('view-app')?.classList.contains('archive-open'));
   });
 
-  try {
-    if (localStorage.getItem('tsutae.archive.open') === '1') setArchiveOpen(true, false);
-  } catch {
-    /* ignore */
-  }
+  // The archive always starts closed; opening it is the reader's choice.
+  setArchiveOpen(false, false);
 
   $('btn-older')?.addEventListener('click', () => step(1));
   $('btn-newer')?.addEventListener('click', () => step(-1));
@@ -769,7 +766,7 @@ async function boot() {
   // 1. site not initialized yet -> wizard (backend decides, not the browser)
   if (!bootstrap.initialized) {
     show('setup');
-    const { initSetup } = await import('./setup.js?v=20261216i');
+    const { initSetup } = await import('./setup.js?v=20261216j');
     const wizard = initSetup({ onDone: () => boot() });
     try {
       await wizard.refresh();
@@ -797,7 +794,7 @@ async function boot() {
     show('login');
     const message = $('login-message');
     if (bootstrap.banned.ban_permanent) {
-      message.textContent = '此账号已被永久封锁。';
+      message.textContent = '此账号已被永久封锁';
     } else {
       const parts = new Intl.DateTimeFormat('en-CA', {
         timeZone: state.timezone,
@@ -806,7 +803,7 @@ async function boot() {
         day: '2-digit',
       }).formatToParts(new Date((bootstrap.banned.banned_until ?? 0) * 1000));
       const get = (type) => parts.find((p) => p.type === type)?.value ?? '';
-      message.textContent = `此帐号已被封锁，最早在${get('year')}-${get('month')}-${get('day')}可用。`;
+      message.textContent = `此帐号已被封锁，最早在${get('year')}-${get('month')}-${get('day')}可用`;
     }
     $('btn-github-login').hidden = true;
     const signout = $('btn-banned-signout');

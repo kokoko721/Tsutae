@@ -167,7 +167,7 @@ export async function clearAuthorizedUsers(env: Env): Promise<void> {
 const USER_COLUMNS =
   'u.id, u.github_id, u.username, u.nickname, u.role, u.level_id, ' +
   'l.name AS level_name, l.color AS level_color, ' +
-  'u.avatar_url, u.banned_until, u.ban_permanent, u.created_at';
+  'u.avatar_url, u.pref_theme, u.pref_timezone, u.banned_until, u.ban_permanent, u.created_at';
 const USER_FROM = 'authorized_user u LEFT JOIN user_levels l ON l.id = u.level_id';
 
 /** A brand-new account from open registration. Always a regular user. */
@@ -339,6 +339,50 @@ export async function deleteUser(env: Env, id: number): Promise<void> {
 
 export async function updateNickname(env: Env, id: number, nickname: string): Promise<void> {
   await run(env, 'UPDATE authorized_user SET nickname = ? WHERE id = ?', nickname, id);
+}
+
+/** Own theme/timezone overrides; null clears back to the site setting. */
+export async function updateUserPreferences(
+  env: Env,
+  id: number,
+  prefs: { theme?: string | null; timezone?: string | null }
+): Promise<void> {
+  if (prefs.theme !== undefined) {
+    await run(env, 'UPDATE authorized_user SET pref_theme = ? WHERE id = ?', prefs.theme, id);
+  }
+  if (prefs.timezone !== undefined) {
+    await run(env, 'UPDATE authorized_user SET pref_timezone = ? WHERE id = ?', prefs.timezone, id);
+  }
+}
+
+export interface OwnCommentRow {
+  id: number;
+  article_id: string;
+  article_title: string;
+  parent_id: number | null;
+  content: string;
+  created_at: number;
+}
+
+/** The account's own comments, newest first, for the 评论足迹 level. */
+export async function listOwnComments(
+  env: Env,
+  userId: number,
+  limit: number,
+  offset: number
+): Promise<OwnCommentRow[]> {
+  return all<OwnCommentRow>(
+    env,
+    `SELECT c.id, c.article_id, a.title AS article_title, c.parent_id,
+            c.content, c.created_at
+     FROM article_comments c JOIN articles a ON a.id = c.article_id
+     WHERE c.user_id = ?
+     ORDER BY c.created_at DESC, c.id DESC
+     LIMIT ? OFFSET ?`,
+    userId,
+    limit,
+    offset
+  );
 }
 
 export async function refreshAuthorizedUser(

@@ -200,7 +200,7 @@ export async function postLike(ctx: InteractionRouteCtx): Promise<Response> {
   const article = await q.getVisibleArticleRecord(env, id, viewer);
   if (!article) throw errors.notFound('Article not found');
   const gate = await enforce(env, `like:user:${user.id}`, 60, 60);
-  if (!gate.allowed) throw errors.tooManyRequests('操作太频繁了，请稍后再试。');
+  if (!gate.allowed) throw errors.tooManyRequests('操作太频繁了，请稍后再试');
   const result = await q.toggleLike(env, id, user.id);
   return json({ success: true, liked: result.liked, like_count: result.likeCount });
 }
@@ -246,7 +246,7 @@ export async function postComment(ctx: InteractionRouteCtx): Promise<Response> {
 
   const gate = await enforce(env, `comment:user:${user.id}`, COMMENTS_PER_MINUTE, 60);
   if (!gate.allowed) {
-    throw errors.tooManyRequests(`评论太频繁了，请 ${gate.retryAfter} 秒后再试。`);
+    throw errors.tooManyRequests(`评论太频繁了，请 ${gate.retryAfter} 秒后再试`);
   }
 
   const row = await q.insertComment(env, {
@@ -310,7 +310,7 @@ export async function postCommentLike(ctx: InteractionRouteCtx): Promise<Respons
     throw errors.forbidden('Comments are closed for this article.');
   }
   const gate = await enforce(env, `like:user:${user.id}`, 60, 60);
-  if (!gate.allowed) throw errors.tooManyRequests('操作太频繁了，请稍后再试。');
+  if (!gate.allowed) throw errors.tooManyRequests('操作太频繁了，请稍后再试');
   const result = await q.toggleCommentLike(env, id, user.id);
   return json({ success: true, liked: result.liked, like_count: result.likeCount });
 }

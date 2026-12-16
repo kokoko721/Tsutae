@@ -33,6 +33,8 @@ CREATE TABLE IF NOT EXISTS authorized_user (
   role       TEXT    NOT NULL DEFAULT 'user' CHECK (role IN ('admin', 'user')),
   level_id   INTEGER REFERENCES user_levels (id),
   avatar_url TEXT,
+  pref_theme    TEXT CHECK (pref_theme IS NULL OR pref_theme IN ('system', 'light', 'dark')),
+  pref_timezone TEXT,
   banned_until  INTEGER,             -- epoch deadline, NULL = not banned
   ban_permanent INTEGER NOT NULL DEFAULT 0,
   created_at INTEGER NOT NULL

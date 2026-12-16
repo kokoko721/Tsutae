@@ -26,7 +26,7 @@ import {
 import { getBootstrap } from '../services/bootstrap';
 import { requireAdmin, requireAuth } from '../middleware/auth';
 import { CONFIG_KEYS, getAllowRegistration, getStatus } from '../services/config';
-import { readJsonBody, validateNickname } from '../utils/validation';
+import { readJsonBody, validateNickname, validateTheme, validateTimezone } from '../utils/validation';
 import * as q from '../database/queries';
 import { deleteSetupCookie, destroyAllSetupSessions } from '../middleware/setup-guard';
 import { LIMITS, clientKey, enforce } from '../middleware/rate-limit';
@@ -204,19 +204,37 @@ export async function getMe(ctx: RouteCtx): Promise<Response> {
             : null,
       github_id: found.user.github_id,
       avatar_url: found.user.avatar_url,
+      pref_theme: found.user.pref_theme,
+      pref_timezone: found.user.pref_timezone,
       bound_at: found.user.created_at,
     },
     session: { expires_at: found.session.expires_at },
   });
 }
 
-/** PATCH /api/me — the signed-in account's own profile (nickname for now). */
+/** PATCH /api/me — the signed-in account's own profile: nickname and/or
+ *  own theme/timezone overrides (null follows the site setting). */
 export async function patchMe(ctx: RouteCtx): Promise<Response> {
   const { env, request } = ctx;
   const { user } = await requireAuth(env, request);
   const body = await readJsonBody(request, 4 * 1024);
-  const nickname = validateNickname(body.nickname);
-  await q.updateNickname(env, user.id, nickname);
+  // Validate everything before writing anything.
+  const nickname = body.nickname !== undefined ? validateNickname(body.nickname) : user.nickname;
+  const theme =
+    body.theme === undefined ? user.pref_theme : body.theme === null ? null : validateTheme(body.theme);
+  const timezone =
+    body.timezone === undefined
+      ? user.pref_timezone
+      : body.timezone === null
+        ? null
+        : validateTimezone(body.timezone);
+  if (body.nickname !== undefined) await q.updateNickname(env, user.id, nickname as string);
+  if (body.theme !== undefined || body.timezone !== undefined) {
+    await q.updateUserPreferences(env, user.id, {
+      ...(body.theme !== undefined ? { theme } : {}),
+      ...(body.timezone !== undefined ? { timezone } : {}),
+    });
+  }
   return json({
     success: true,
     user: {
@@ -231,7 +249,24 @@ export async function patchMe(ctx: RouteCtx): Promise<Response> {
         : null,
       github_id: user.github_id,
       avatar_url: user.avatar_url,
+      pref_theme: theme,
+      pref_timezone: timezone,
     },
+  });
+}
+
+/** GET /api/me/comments?offset= — own comments （评论足迹）, newest first. */
+export async function getMyComments(ctx: RouteCtx): Promise<Response> {
+  const { user } = await requireAuth(ctx.env, ctx.request);
+  const raw = Number(ctx.url.searchParams.get('offset') ?? 0);
+  const offset = Number.isFinite(raw) && raw > 0 ? Math.min(Math.floor(raw), 100000) : 0;
+  const rows = await q.listOwnComments(ctx.env, user.id, 21, offset);
+  const hasMore = rows.length > 20;
+  return json({
+    success: true,
+    comments: rows.slice(0, 20),
+    has_more: hasMore,
+    next_offset: offset + Math.min(rows.length, 20),
   });
 }
 
@@ -291,5 +326,6 @@ export const authRoutes: Record<string, (ctx: RouteCtx) => Promise<Response>> = 
   'POST /api/logout-all': postLogoutAll,
   'GET /api/me': getMe,
   'PATCH /api/me': patchMe,
+  'GET /api/me/comments': getMyComments,
   'GET /api/avatar': getAvatar,
 };

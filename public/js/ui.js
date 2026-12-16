@@ -106,9 +106,15 @@ export function timezoneLabel(timeZone) {
   return hours === 0 ? 'UTC' : `UTC${hours > 0 ? '+' : ''}${hours}`;
 }
 
-export function fillTimezoneSelect(select, current) {
+export function fillTimezoneSelect(select, current, allowFollow = false) {
   if (!select) return;
   if (select.options.length === 0) {
+    if (allowFollow) {
+      const follow = document.createElement('option');
+      follow.value = '';
+      follow.textContent = '跟随站点';
+      select.appendChild(follow);
+    }
     for (let hours = -12; hours <= 14; hours += 1) {
       const option = document.createElement('option');
       option.value = offsetZone(hours);
@@ -116,5 +122,5 @@ export function fillTimezoneSelect(select, current) {
       select.appendChild(option);
     }
   }
-  select.value = offsetZone(timezoneOffsetHours(current));
+  select.value = allowFollow && !current ? '' : offsetZone(timezoneOffsetHours(current));
 }

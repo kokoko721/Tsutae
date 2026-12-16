@@ -15,7 +15,7 @@ const QUIET_ZONE = 4; // modules of white border
 export function renderQr(container, text) {
   const factory = window.qrcode;
   if (typeof factory !== 'function') {
-    container.replaceChildren(textNode('二维码组件未加载，请复制下方明文密钥。'));
+    container.replaceChildren(textNode('二维码组件未加载，请复制下方明文密钥'));
     return false;
   }
   try {
@@ -82,7 +82,7 @@ export function renderQr(container, text) {
     container.replaceChildren(svg);
     return true;
   } catch {
-    container.replaceChildren(textNode('二维码生成失败，请复制下方明文密钥。'));
+    container.replaceChildren(textNode('二维码生成失败，请复制下方明文密钥'));
     return false;
   }
 }

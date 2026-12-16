@@ -331,7 +331,7 @@ export async function patchAdminUserLevel(ctx: AdminRouteCtx): Promise<Response>
   const { user: admin } = await requireAdmin(env, request);
   const id = parseUserId(params.id);
   if (id === admin.id) {
-    throw errors.forbidden('不能修改自己的层级。');
+    throw errors.forbidden('不能修改自己的层级');
   }
   const target = await q.getAuthorizedUserById(env, id);
   if (!target) throw errors.notFound('User not found');
@@ -339,7 +339,7 @@ export async function patchAdminUserLevel(ctx: AdminRouteCtx): Promise<Response>
     // Demoting another administrator would bypass the ban/delete
     // protection and let one admin lock out the rest. Promotion is
     // allowed; demotion is a deliberate database operation.
-    throw errors.forbidden('不能修改管理员的层级。');
+    throw errors.forbidden('不能修改管理员的层级');
   }
   const body = await readJsonBody(request, 4096);
   let level: 'admin' | number | null;
