@@ -8,12 +8,12 @@
 <meta name="theme-color" media="(prefers-color-scheme: light)" content="#ffffff">
 <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#000000">
 <title>Tsutae</title>
-<link rel="icon" href="/favicon.ico?v=20261217b" sizes="any">
-<link rel="icon" href="/assets/favicon.png?v=20261217b" type="image/png" sizes="512x512">
-<link rel="apple-touch-icon" href="/assets/favicon.png?v=20261217b">
-<link rel="stylesheet" href="/vendor/hljs-github.css?v=20261217b" id="hljs-light">
-<link rel="stylesheet" href="/vendor/hljs-github-dark.css?v=20261217b" id="hljs-dark" disabled>
-<link rel="stylesheet" href="/css/style.css?v=20261217b">
+<link rel="icon" href="/favicon.ico?v=20261217c" sizes="any">
+<link rel="icon" href="/assets/favicon.png?v=20261217c" type="image/png" sizes="512x512">
+<link rel="apple-touch-icon" href="/assets/favicon.png?v=20261217c">
+<link rel="stylesheet" href="/vendor/hljs-github.css?v=20261217c" id="hljs-light">
+<link rel="stylesheet" href="/vendor/hljs-github-dark.css?v=20261217c" id="hljs-dark" disabled>
+<link rel="stylesheet" href="/css/style.css?v=20261217c">
 </head>
 <body>
 <div id="language-banner" hidden data-i18n-skip>
@@ -179,9 +179,9 @@
         </div>
         <div id="article-body" class="markdown-body"></div>
         <div id="interaction-bar" hidden>
-          <button class="interaction-btn" id="btn-comment" type="button" aria-label="评论" aria-expanded="false"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3.9a7.8 7.3 0 1 1-4.5 13.1L5.1 20.7l.75-3.05A7.8 7.3 0 0 1 12 3.9z"/></svg><span id="comment-count"></span></button>
-          <button class="interaction-btn" id="btn-repost" type="button" aria-label="转发" hidden><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m16.8 3.8 3.4 3.4-3.4 3.4"/><path d="M20.2 7.2H9.4a4.2 4.2 0 0 0-4.2 4.2v1.1"/><path d="m7.2 20.2-3.4-3.4 3.4-3.4"/><path d="M3.8 16.8h10.8a4.2 4.2 0 0 0 4.2-4.2v-1.1"/></svg></button>
-          <button class="interaction-btn like-btn" id="btn-like" type="button" aria-label="点赞" aria-pressed="false"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path class="heart-shape" d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"/></svg><span id="like-count"></span></button>
+          <button class="interaction-btn" id="btn-comment" type="button" aria-label="评论" aria-expanded="false"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20.6 11.2c0 4.2-3.9 7.6-8.6 7.6-1 0-2-.16-2.9-.45L5.4 20.6l1.05-3.1c-1.9-1.45-3.05-3.65-3.05-6.3C3.4 7 7.3 3.6 12 3.6s8.6 3.4 8.6 7.6z"/></svg><span id="comment-count"></span></button>
+          <button class="interaction-btn" id="btn-repost" type="button" aria-label="转发" hidden><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 19.5V6.2"/><path d="m4.3 8.9 2.7-2.7 2.7 2.7"/><path d="M10.6 5.2h5.2a1.2 1.2 0 0 1 1.2 1.2v11.4"/><path d="m14.3 15.1 2.7 2.7 2.7-2.7"/><path d="M13.4 18.8H8.2A1.2 1.2 0 0 1 7 17.6"/></svg></button>
+          <button class="interaction-btn like-btn" id="btn-like" type="button" aria-label="点赞" aria-pressed="false"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path class="heart-shape" d="M12 20.4C7.1 16.6 3.9 13.4 3.9 9.7c0-2.7 2-4.8 4.5-4.8 1.5 0 2.9.8 3.6 2 .7-1.2 2.1-2 3.6-2 2.5 0 4.5 2.1 4.5 4.8 0 3.7-3.2 6.9-8.1 10.7z"/></svg><span id="like-count"></span></button>
         </div>
         <section id="comment-section" hidden>
           <div id="comment-composer" hidden>
@@ -564,10 +564,10 @@
 </div>
 
 <!-- vendored browser libraries (all served from this origin, no CDN) -->
-<script src="/vendor/marked.min.js?v=20261217b"></script>
-<script src="/vendor/purify.min.js?v=20261217b"></script>
-<script src="/vendor/highlight.min.js?v=20261217b"></script>
-<script src="/vendor/qrcode-generator.js?v=20261217b"></script>
-<script type="module" src="/js/app.js?v=20261217b"></script>
+<script src="/vendor/marked.min.js?v=20261217c"></script>
+<script src="/vendor/purify.min.js?v=20261217c"></script>
+<script src="/vendor/highlight.min.js?v=20261217c"></script>
+<script src="/vendor/qrcode-generator.js?v=20261217c"></script>
+<script type="module" src="/js/app.js?v=20261217c"></script>
 </body>
 </html>
