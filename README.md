@@ -14,6 +14,22 @@ Tsutae 是一个运行在 Cloudflare Workers 上的个人博客。文章是 Mark
   <img src="docs/images/mobile.png" alt="手机端界面" width="390">
 </p>
 
+评论、回复与点赞（评论带昵称和层级花标）：
+
+![评论与点赞](docs/images/interactions.png)
+
+文章权限管理（每篇可选用户/层级黑白名单）：
+
+![文章权限管理](docs/images/article-permissions.png)
+
+默认允许的读者（没有单独设置的文章统一按它决定）：
+
+![默认允许的读者](docs/images/default-readers.png)
+
+用户管理（搜索、层级花标、封锁与删除）：
+
+![用户管理](docs/images/user-management.png)
+
 ## 它能做什么
 
 - 首页直接显示最新文章，没有分类、标签和信息流。侧栏按年、月、日归档，文章多了可以独立滚动；手机上是全高抽屉。文章底部可以去更早或更新的一篇，只有在看旧文章时中间才会出现「最新文章」。
