@@ -6,10 +6,10 @@
  * account sees its own account row and sign-out.
  */
 
-import { api } from './api.js?v=20261216l';
-import { renderQr, copyText } from './qr.js?v=20261216l';
-import { applySiteTitle, applyTheme, fillTimezoneSelect, notify } from './ui.js?v=20261216l';
-import { LANGUAGES, applyLanguage } from './i18n.js?v=20261216l';
+import { api } from './api.js?v=20261216m';
+import { renderQr, copyText } from './qr.js?v=20261216m';
+import { applySiteTitle, applyTheme, fillTimezoneSelect, notify } from './ui.js?v=20261216m';
+import { LANGUAGES, applyLanguage } from './i18n.js?v=20261216m';
 
 const $ = (id) => document.getElementById(id);
 let stagedSecret = null;
@@ -633,11 +633,6 @@ async function refresh(onSaved) {
     isAdmin = Boolean(res.is_admin);
     // Site-wide controls and management are the administrator's alone.
     $('site-settings-block').hidden = !isAdmin;
-    // The administrator defines the site defaults, so personal
-    // theme/timezone/language rows would only say 跟随站点 back at them.
-    for (const id of ['row-own-theme', 'row-own-tz', 'row-own-language']) {
-      $(id).hidden = isAdmin;
-    }
     $('admin-section').hidden = !isAdmin;
     $('publish-key-block').hidden = !isAdmin;
     $('btn-signout-all').hidden = !isAdmin;
