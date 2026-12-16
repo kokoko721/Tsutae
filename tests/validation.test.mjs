@@ -5,7 +5,7 @@ import v from '../.build-cjs/src/utils/validation.js';
 import c from '../.build-cjs/src/utils/crypto.js';
 import t from '../.build-cjs/src/utils/time.js';
 
-const { parseTotpCode, requireString, validateTheme, validateTimezone, validateArticleId, sanitizeTitle, validateNickname, validateBoolean, validateVisibility, validateUserIds, validateBanDays, validateComment, validateLevelName, validateLevelColor } = v;
+const { parseTotpCode, requireString, validateTheme, validateTimezone, validateArticleId, sanitizeTitle, validateNickname, validateBoolean, validateVisibility, validateUserIds, validateAclKind, validateLevelIds, validateDefaultReadersMode, validateBanDays, validateComment, validateLevelName, validateLevelColor } = v;
 const { base32Encode, base32Decode, timingSafeEqual, base64Encode, base64Decode } = c;
 
 test('TOTP codes must be exactly six digits', () => {
@@ -114,6 +114,18 @@ test('black/white list ids are unique positive integers', () => {
   assert.throws(() => validateUserIds([0]), /positive integer/);
   assert.throws(() => validateUserIds([1.5]), /positive integer/);
   assert.throws(() => validateUserIds(['2']), /positive integer/);
+});
+
+test('acl kind, level ids and default readers mode are whitelisted', () => {
+  assert.equal(validateAclKind('user'), 'user');
+  assert.equal(validateAclKind('level'), 'level');
+  assert.throws(() => validateAclKind('group'), /user, level/);
+  assert.deepEqual(validateLevelIds([0, 2, 2]), [0, 2]);
+  assert.throws(() => validateLevelIds([-1]), /non-negative/);
+  for (const good of ['site', 'user_whitelist', 'user_blacklist', 'level_whitelist', 'level_blacklist']) {
+    assert.equal(validateDefaultReadersMode(good), good);
+  }
+  assert.throws(() => validateDefaultReadersMode('public'), /mode must be one of/);
 });
 
 test('ban length is bounded days or permanent', () => {

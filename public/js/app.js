@@ -6,11 +6,11 @@
  * that navigation. No categories, no tags, no multi-level sections.
  */
 
-import { api } from './api.js?v=20261216d';
-import { renderMarkdown } from './markdown.js?v=20261216d';
-import { createNavigation } from './navigation.js?v=20261216d';
-import { applySiteTitle, applyTheme, fatal, notify, show, timezoneLabel } from './ui.js?v=20261216d';
-import { bindSettingsEvents, closeSettings, openSettings } from './settings.js?v=20261216d';
+import { api } from './api.js?v=20261216e';
+import { renderMarkdown } from './markdown.js?v=20261216e';
+import { createNavigation } from './navigation.js?v=20261216e';
+import { applySiteTitle, applyTheme, fatal, notify, show, timezoneLabel } from './ui.js?v=20261216e';
+import { bindSettingsEvents, closeSettings, openSettings } from './settings.js?v=20261216e';
 
 const $ = (id) => document.getElementById(id);
 
@@ -769,7 +769,7 @@ async function boot() {
   // 1. site not initialized yet -> wizard (backend decides, not the browser)
   if (!bootstrap.initialized) {
     show('setup');
-    const { initSetup } = await import('./setup.js?v=20261216d');
+    const { initSetup } = await import('./setup.js?v=20261216e');
     const wizard = initSetup({ onDone: () => boot() });
     try {
       await wizard.refresh();

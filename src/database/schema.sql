@@ -57,6 +57,8 @@ CREATE TABLE IF NOT EXISTS articles (
   object_key TEXT    NOT NULL UNIQUE,
   visibility TEXT    NOT NULL DEFAULT 'default'
              CHECK (visibility IN ('default', 'whitelist', 'blacklist')),
+  acl_kind   TEXT    NOT NULL DEFAULT 'user'
+             CHECK (acl_kind IN ('user', 'level')),
   comments_enabled INTEGER NOT NULL DEFAULT 1,
   created_at INTEGER NOT NULL
 );
@@ -103,6 +105,26 @@ CREATE TABLE IF NOT EXISTS article_acl (
   FOREIGN KEY (article_id) REFERENCES articles (id),
   FOREIGN KEY (user_id) REFERENCES authorized_user (id)
 );
+-- article_level_acl: the levels on an article's white/black list when
+-- articles.acl_kind = 'level'. Level id 0 = ordinary users.
+CREATE TABLE IF NOT EXISTS article_level_acl (
+  article_id TEXT    NOT NULL,
+  level_id   INTEGER NOT NULL,
+  PRIMARY KEY (article_id, level_id),
+  FOREIGN KEY (article_id) REFERENCES articles (id)
+);
+
+-- Default allowed readers: policy for visibility = 'default' articles.
+-- Mode in system_config 'default_readers_mode':
+-- site | user_whitelist | user_blacklist | level_whitelist | level_blacklist.
+CREATE TABLE IF NOT EXISTS default_reader_acl (
+  user_id INTEGER NOT NULL PRIMARY KEY,
+  FOREIGN KEY (user_id) REFERENCES authorized_user (id)
+);
+CREATE TABLE IF NOT EXISTS default_reader_level_acl (
+  level_id INTEGER NOT NULL PRIMARY KEY
+);
+
 CREATE INDEX IF NOT EXISTS idx_articles_created_at ON articles (created_at DESC);
 
 -- sessions: the browser cookie holds a random 256 bit token; `id` here is

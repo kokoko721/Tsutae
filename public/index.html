@@ -8,10 +8,10 @@
 <meta name="theme-color" media="(prefers-color-scheme: light)" content="#ffffff">
 <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#000000">
 <title>Tsutae</title>
-<link rel="icon" href="/assets/favicon.svg?v=20261216d" type="image/svg+xml">
-<link rel="stylesheet" href="/vendor/hljs-github.css?v=20261216d" id="hljs-light">
-<link rel="stylesheet" href="/vendor/hljs-github-dark.css?v=20261216d" id="hljs-dark" disabled>
-<link rel="stylesheet" href="/css/style.css?v=20261216d">
+<link rel="icon" href="/assets/favicon.svg?v=20261216e" type="image/svg+xml">
+<link rel="stylesheet" href="/vendor/hljs-github.css?v=20261216e" id="hljs-light">
+<link rel="stylesheet" href="/vendor/hljs-github-dark.css?v=20261216e" id="hljs-dark" disabled>
+<link rel="stylesheet" href="/css/style.css?v=20261216e">
 </head>
 <body>
 <noscript><p class="noscript">该站点需要启用 JavaScript 才能阅读。</p></noscript>
@@ -296,6 +296,11 @@
 
      <!-- article management -->
      <div class="settings-panel" id="panel-articles" hidden>
+      <section class="setting-block rows">
+        <button class="nav-row" id="row-default-readers" type="button">
+          <span class="nav-row-label">默认允许的读者</span><span class="nav-row-value" id="default-readers-value"></span><svg class="row-chevron" width="8" height="14" viewBox="0 0 8 14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M1.5 1.5 6.5 7l-5 5.5"/></svg>
+        </button>
+      </section>
       <div class="search-field">
         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.8-3.8"/></svg>
         <input id="article-search" type="search" placeholder="搜索文章" autocomplete="off">
@@ -312,9 +317,11 @@
       </section>
       <h2 class="panel-heading">谁可以看</h2>
       <section class="setting-block rows" id="visibility-options">
-        <button class="check-row" type="button" data-visibility="default"><span class="check-main">跟随站点设置</span><span class="check-mark"><svg class="row-check" width="17" height="13" viewBox="0 0 17 13" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M1.5 7 6 11.5 15.5 1.5"/></svg></span></button>
-        <button class="check-row" type="button" data-visibility="whitelist"><span class="check-main">白名单</span><span class="check-mark"><svg class="row-check" width="17" height="13" viewBox="0 0 17 13" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M1.5 7 6 11.5 15.5 1.5"/></svg></span></button>
-        <button class="check-row" type="button" data-visibility="blacklist"><span class="check-main">黑名单</span><span class="check-mark"><svg class="row-check" width="17" height="13" viewBox="0 0 17 13" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M1.5 7 6 11.5 15.5 1.5"/></svg></span></button>
+        <button class="check-row" type="button" data-mode="default"><span class="check-main">跟随默认允许的读者</span><span class="check-mark"><svg class="row-check" width="17" height="13" viewBox="0 0 17 13" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M1.5 7 6 11.5 15.5 1.5"/></svg></span></button>
+        <button class="check-row" type="button" data-mode="user_whitelist"><span class="check-main">用户白名单</span><span class="check-mark"><svg class="row-check" width="17" height="13" viewBox="0 0 17 13" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M1.5 7 6 11.5 15.5 1.5"/></svg></span></button>
+        <button class="check-row" type="button" data-mode="user_blacklist"><span class="check-main">用户黑名单</span><span class="check-mark"><svg class="row-check" width="17" height="13" viewBox="0 0 17 13" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M1.5 7 6 11.5 15.5 1.5"/></svg></span></button>
+        <button class="check-row" type="button" data-mode="level_whitelist"><span class="check-main">层级白名单</span><span class="check-mark"><svg class="row-check" width="17" height="13" viewBox="0 0 17 13" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M1.5 7 6 11.5 15.5 1.5"/></svg></span></button>
+        <button class="check-row" type="button" data-mode="level_blacklist"><span class="check-main">层级黑名单</span><span class="check-mark"><svg class="row-check" width="17" height="13" viewBox="0 0 17 13" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M1.5 7 6 11.5 15.5 1.5"/></svg></span></button>
       </section>
       <p class="panel-hint" id="visibility-hint"></p>
       <div class="search-field" id="acl-search-row" hidden>
@@ -340,6 +347,24 @@
           </div>
         </div>
       </section>
+     </div>
+
+     <!-- default allowed readers -->
+     <div class="settings-panel" id="panel-default-readers" hidden>
+      <h2 class="panel-heading">默认允许的读者</h2>
+      <section class="setting-block rows" id="default-readers-options">
+        <button class="check-row" type="button" data-mode="site"><span class="check-main">跟随站点设置</span><span class="check-mark"><svg class="row-check" width="17" height="13" viewBox="0 0 17 13" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M1.5 7 6 11.5 15.5 1.5"/></svg></span></button>
+        <button class="check-row" type="button" data-mode="user_whitelist"><span class="check-main">用户白名单</span><span class="check-mark"><svg class="row-check" width="17" height="13" viewBox="0 0 17 13" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M1.5 7 6 11.5 15.5 1.5"/></svg></span></button>
+        <button class="check-row" type="button" data-mode="user_blacklist"><span class="check-main">用户黑名单</span><span class="check-mark"><svg class="row-check" width="17" height="13" viewBox="0 0 17 13" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M1.5 7 6 11.5 15.5 1.5"/></svg></span></button>
+        <button class="check-row" type="button" data-mode="level_whitelist"><span class="check-main">层级白名单</span><span class="check-mark"><svg class="row-check" width="17" height="13" viewBox="0 0 17 13" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M1.5 7 6 11.5 15.5 1.5"/></svg></span></button>
+        <button class="check-row" type="button" data-mode="level_blacklist"><span class="check-main">层级黑名单</span><span class="check-mark"><svg class="row-check" width="17" height="13" viewBox="0 0 17 13" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M1.5 7 6 11.5 15.5 1.5"/></svg></span></button>
+      </section>
+      <p class="panel-hint" id="default-readers-hint"></p>
+      <div class="search-field" id="default-readers-search-row" hidden>
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.8-3.8"/></svg>
+        <input id="default-readers-search" type="search" placeholder="搜索 ID、用户名或昵称" autocomplete="off">
+      </div>
+      <section class="setting-block rows list-block" id="default-readers-list" hidden></section>
      </div>
 
      <!-- user management -->
@@ -443,10 +468,10 @@
 </div>
 
 <!-- vendored browser libraries (all served from this origin, no CDN) -->
-<script src="/vendor/marked.min.js?v=20261216d"></script>
-<script src="/vendor/purify.min.js?v=20261216d"></script>
-<script src="/vendor/highlight.min.js?v=20261216d"></script>
-<script src="/vendor/qrcode-generator.js?v=20261216d"></script>
-<script type="module" src="/js/app.js?v=20261216d"></script>
+<script src="/vendor/marked.min.js?v=20261216e"></script>
+<script src="/vendor/purify.min.js?v=20261216e"></script>
+<script src="/vendor/highlight.min.js?v=20261216e"></script>
+<script src="/vendor/qrcode-generator.js?v=20261216e"></script>
+<script type="module" src="/js/app.js?v=20261216e"></script>
 </body>
 </html>

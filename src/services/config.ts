@@ -25,6 +25,7 @@ export const CONFIG_KEYS = {
   publicAccess: 'public_access',
   allowRegistration: 'allow_registration',
   interactionsEnabled: 'interactions_enabled',
+  defaultReadersMode: 'default_readers_mode',
   initializedAt: 'initialized_at',
   setupGithubId: 'setup_github_id',
   setupPasswordFail: 'setup_password_fail_count',

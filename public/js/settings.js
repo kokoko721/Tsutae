@@ -6,9 +6,9 @@
  * account sees its own account row and sign-out.
  */
 
-import { api } from './api.js?v=20261216d';
-import { renderQr, copyText } from './qr.js?v=20261216d';
-import { applySiteTitle, applyTheme, fillTimezoneSelect, notify } from './ui.js?v=20261216d';
+import { api } from './api.js?v=20261216e';
+import { renderQr, copyText } from './qr.js?v=20261216e';
+import { applySiteTitle, applyTheme, fillTimezoneSelect, notify } from './ui.js?v=20261216e';
 
 const $ = (id) => document.getElementById(id);
 let stagedSecret = null;
@@ -24,6 +24,7 @@ let currentArticle = null;
 let currentUser = null;
 let levelsCache = [];
 let currentLevel = null;
+let defaultReaders = { mode: 'site', user_ids: [], level_ids: [] };
 let levelColor = 'blue';
 
 function escapeHtml(text) {
@@ -95,6 +96,7 @@ const LEVELS = {
   home: { panel: 'panel-home', title: '设置' },
   articles: { panel: 'panel-articles', title: '文章管理', back: 'home', backLabel: '设置' },
   article: { panel: 'panel-article', title: '文章', back: 'articles', backLabel: '文章管理' },
+  readers: { panel: 'panel-default-readers', title: '默认允许的读者', back: 'articles', backLabel: '文章管理' },
   users: { panel: 'panel-users', title: '用户管理', back: 'home', backLabel: '设置' },
   user: { panel: 'panel-user', title: '用户', back: 'users', backLabel: '用户管理' },
   levels: { panel: 'panel-levels', title: '用户层级', back: 'users', backLabel: '用户管理' },
@@ -116,12 +118,103 @@ function showLevel(name) {
 }
 
 // ------------------------------------------------------- article levels
-const VISIBILITY_LABELS = { default: '跟随站点设置', whitelist: '白名单', blacklist: '黑名单' };
-const VISIBILITY_HINTS = {
-  default: '按站点规则：开启「访问无需登录」时任何人可看，否则登录后可看。',
-  whitelist: '只有你和下面勾选的用户可以看这篇文章，其他人连标题都看不到。',
-  blacklist: '下面勾选的用户看不到这篇文章；未登录的游客也看不到，其他登录用户可以看。',
+const MODE_LABELS = {
+  site: '跟随站点设置',
+  default: '跟随默认允许的读者',
+  user_whitelist: '用户白名单',
+  user_blacklist: '用户黑名单',
+  level_whitelist: '层级白名单',
+  level_blacklist: '层级黑名单',
 };
+const MODE_HINTS = {
+  site: '按站点规则：开启「访问无需登录」时任何人可看，否则登录后可看。',
+  default: '按「默认允许的读者」的设置决定谁可以看这篇文章。',
+  user_whitelist: '只有你和下面勾选的用户可以看，其他人连标题都看不到。',
+  user_blacklist: '下面勾选的用户看不到；未登录的游客也看不到，其他登录用户可以看。',
+  level_whitelist: '只有你和下面勾选层级的用户可以看，其他人连标题都看不到。',
+  level_blacklist: '下面勾选层级的用户看不到；未登录的游客也看不到，其他登录用户可以看。',
+};
+const articleMode = (a) =>
+  a.visibility === 'default' ? 'default' : `${a.acl_kind ?? 'user'}_${a.visibility}`;
+const modeParts = (mode) =>
+  mode === 'default' || mode === 'site'
+    ? { visibility: 'default', acl_kind: 'user' }
+    : { visibility: mode.split('_')[1], acl_kind: mode.split('_')[0] };
+
+const ACL_CHECK_SVG =
+  '<svg width="13" height="10" viewBox="0 0 17 13" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M1.5 7 6 11.5 15.5 1.5"/></svg>';
+
+function aclUserRow(user, chosen, onToggle) {
+  const row = el('button', `list-row${chosen ? ' selected' : ''}`);
+  row.type = 'button';
+  if (user.avatar_url) {
+    const img = el('img');
+    img.src = user.avatar_url;
+    img.alt = '';
+    row.append(img);
+  }
+  const main = el('span', 'list-main');
+  const title = el('span', 'list-title');
+  title.append(el('span', 'name', user.nickname || user.username));
+  title.insertAdjacentHTML('beforeend', levelBadgeHtml(user, true));
+  main.append(title, el('span', 'list-sub', `@${user.username} · ID ${user.id}`));
+  const check = el('span', 'acl-check');
+  check.innerHTML = ACL_CHECK_SVG;
+  row.append(main, check);
+  row.addEventListener('click', onToggle);
+  return row;
+}
+
+function aclLevelRow(level, chosen, onToggle) {
+  const row = el('button', `list-row${chosen ? ' selected' : ''}`);
+  row.type = 'button';
+  const main = el('span', 'list-main');
+  const title = el('span', 'list-title');
+  if (level.color) {
+    title.insertAdjacentHTML(
+      'beforeend',
+      `<span class="role-badge ${level.color} mini">${SEAL_SVG}<span>${escapeHtml(level.name)}</span></span>`
+    );
+  } else {
+    title.append(el('span', 'name', level.name));
+  }
+  main.append(
+    title,
+    el('span', 'list-sub', level.id === 0 ? '没有自定义层级的注册用户' : `${level.user_count ?? 0} 人`)
+  );
+  const check = el('span', 'acl-check');
+  check.innerHTML = ACL_CHECK_SVG;
+  row.append(main, check);
+  row.addEventListener('click', onToggle);
+  return row;
+}
+
+const aclLevelOptions = () => [
+  { id: 0, name: '普通用户', color: null },
+  ...levelsCache,
+];
+
+/** Paint a user or level picker into a list element. */
+function paintAclPicker(list, kind, chosenIds, onToggle) {
+  list.replaceChildren();
+  const chosen = new Set(chosenIds);
+  if (kind === 'level') {
+    for (const level of aclLevelOptions()) {
+      list.append(aclLevelRow(level, chosen.has(level.id), () => onToggle(level.id)));
+    }
+    if (levelsCache.length === 0) {
+      list.append(el('p', 'panel-empty', '还没有自定义层级。在「用户管理 → 用户层级」里新增。'));
+    }
+    return;
+  }
+  for (const user of usersCache) {
+    if (user.role === 'admin') continue;
+    list.append(aclUserRow(user, chosen.has(user.id), () => onToggle(user.id)));
+  }
+  if (list.childElementCount === 0) {
+    list.append(el('p', 'panel-empty', '还没有注册用户。开启「允许注册」后，用户会出现在这里。'));
+  }
+}
 
 let articleSearchTimer = null;
 async function loadArticles() {
@@ -145,8 +238,8 @@ function paintArticles() {
     const title = el('span', 'list-title');
     title.append(el('span', 'name', article.title));
     const scope = article.visibility === 'default'
-      ? VISIBILITY_LABELS.default
-      : `${VISIBILITY_LABELS[article.visibility]} · ${article.acl_count} 人`;
+      ? MODE_LABELS.default
+      : `${MODE_LABELS[articleMode(article)]} · ${article.acl_count} ${article.acl_kind === 'level' ? '个层级' : '人'}`;
     const counts = (article.like_count || article.comment_count)
       ? ` · ${article.like_count ?? 0} 赞 · ${article.comment_count ?? 0} 评论`
       : '';
@@ -163,6 +256,7 @@ async function openArticle(id) {
     const [detail, users] = await Promise.all([
       api.get(`/api/admin/articles/${encodeURIComponent(id)}`),
       api.get('/api/admin/users?limit=200'),
+      loadLevels().catch(() => {}),
     ]);
     currentArticle = detail.article;
     usersCache = users.users ?? [];
@@ -179,64 +273,95 @@ function paintArticleDetail() {
   $('article-detail-meta').textContent =
     `${formatDate(article.created_at)} · ${article.like_count ?? 0} 个赞 · ${article.comment_count ?? 0} 条评论`;
   paintSwitch('article-comments-switch', article.comments_enabled);
+  const mode = articleMode(article);
   for (const btn of document.querySelectorAll('#visibility-options .check-row')) {
-    btn.classList.toggle('selected', btn.dataset.visibility === article.visibility);
+    btn.classList.toggle('selected', btn.dataset.mode === mode);
   }
-  $('visibility-hint').textContent = VISIBILITY_HINTS[article.visibility];
+  $('visibility-hint').textContent = MODE_HINTS[mode];
   $('delete-article-confirm').hidden = true;
   $('btn-delete-article').hidden = false;
 
   const list = $('acl-user-list');
   const showList = article.visibility !== 'default';
-  $('acl-search-row').hidden = !showList;
+  $('acl-search-row').hidden = !showList || article.acl_kind === 'level';
   list.hidden = !showList;
-  list.replaceChildren();
   if (!showList) return;
-  const chosen = new Set(article.user_ids);
-  for (const user of usersCache) {
-    if (user.role === 'admin') continue;
-    const row = el('button', `list-row${chosen.has(user.id) ? ' selected' : ''}`);
-    row.type = 'button';
-    if (user.avatar_url) {
-      const img = el('img');
-      img.src = user.avatar_url;
-      img.alt = '';
-      row.append(img);
-    }
-    const main = el('span', 'list-main');
-    const title = el('span', 'list-title');
-    title.append(el('span', 'name', user.nickname || user.username));
-    title.insertAdjacentHTML('beforeend', levelBadgeHtml(user, true));
-    main.append(title, el('span', 'list-sub', `@${user.username} · ID ${user.id}`));
-    const check = el('span', 'acl-check');
-    check.innerHTML =
-      '<svg width="13" height="10" viewBox="0 0 17 13" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M1.5 7 6 11.5 15.5 1.5"/></svg>';
-    row.append(main, check);
-    row.addEventListener('click', async () => {
-      const next = new Set(currentArticle.user_ids);
-      if (next.has(user.id)) next.delete(user.id);
-      else next.add(user.id);
-      await saveArticleAccess(currentArticle.visibility, [...next]);
-    });
-    list.append(row);
-  }
-  if (list.childElementCount === 0) {
-    list.append(el('p', 'panel-empty', '还没有注册用户。开启「允许注册」后，用户会出现在这里。'));
-  }
+  const kind = article.acl_kind ?? 'user';
+  paintAclPicker(list, kind, kind === 'level' ? article.level_ids : article.user_ids, (id) => {
+    const key = kind === 'level' ? 'level_ids' : 'user_ids';
+    const next = new Set(currentArticle[key]);
+    if (next.has(id)) next.delete(id);
+    else next.add(id);
+    saveArticleAccess(articleMode(currentArticle), { [key]: [...next] });
+  });
 }
 
-async function saveArticleAccess(visibility, userIds) {
+async function saveArticleAccess(mode, lists = {}) {
+  const { visibility, acl_kind } = modeParts(mode);
   try {
     const res = await api.patch(`/api/admin/articles/${encodeURIComponent(currentArticle.id)}`, {
       visibility,
-      user_ids: userIds,
+      acl_kind,
+      user_ids: lists.user_ids ?? currentArticle.user_ids,
+      level_ids: lists.level_ids ?? currentArticle.level_ids,
     });
-    currentArticle = { ...currentArticle, visibility: res.article.visibility, user_ids: res.article.user_ids };
+    currentArticle = { ...currentArticle, ...res.article };
     paintArticleDetail();
     savedCallback?.({ articles_changed: true });
   } catch (error) {
     notify(error.message, 'error');
     paintArticleDetail();
+  }
+}
+
+// ------------------------------------------------- default allowed readers
+async function loadDefaultReaders() {
+  const res = await api.get('/api/admin/default-readers');
+  defaultReaders = { mode: res.mode, user_ids: res.user_ids ?? [], level_ids: res.level_ids ?? [] };
+  paintDefaultReadersValue();
+  return defaultReaders;
+}
+
+function paintDefaultReadersValue() {
+  const elValue = $('default-readers-value');
+  if (elValue) elValue.textContent = MODE_LABELS[defaultReaders.mode] ?? '';
+}
+
+function paintDefaultReaders() {
+  for (const btn of document.querySelectorAll('#default-readers-options .check-row')) {
+    btn.classList.toggle('selected', btn.dataset.mode === defaultReaders.mode);
+  }
+  $('default-readers-hint').textContent =
+    '没有单独设置黑白名单的文章，按这里决定谁可以看。' + MODE_HINTS[defaultReaders.mode];
+  const list = $('default-readers-list');
+  const showList = defaultReaders.mode !== 'site';
+  const kind = defaultReaders.mode.startsWith('level_') ? 'level' : 'user';
+  $('default-readers-search-row').hidden = !showList || kind === 'level';
+  list.hidden = !showList;
+  if (!showList) return;
+  paintAclPicker(list, kind, kind === 'level' ? defaultReaders.level_ids : defaultReaders.user_ids, (id) => {
+    const key = kind === 'level' ? 'level_ids' : 'user_ids';
+    const next = new Set(defaultReaders[key]);
+    if (next.has(id)) next.delete(id);
+    else next.add(id);
+    saveDefaultReaders(defaultReaders.mode, { [key]: [...next] });
+  });
+}
+
+async function saveDefaultReaders(mode, lists = {}) {
+  try {
+    const res = await api.patch('/api/admin/default-readers', {
+      mode,
+      user_ids: lists.user_ids ?? defaultReaders.user_ids,
+      level_ids: lists.level_ids ?? defaultReaders.level_ids,
+    });
+    defaultReaders = { mode: res.mode, user_ids: res.user_ids, level_ids: res.level_ids };
+    paintDefaultReaders();
+    paintDefaultReadersValue();
+    savedCallback?.({ articles_changed: true });
+  } catch (error) {
+    notify(error.message, 'error');
+    paintDefaultReaders();
   }
 }
 
@@ -560,7 +685,7 @@ export function bindSettingsEvents({ onSaved, onSignedOut }) {
   $('row-article-management')?.addEventListener('click', async () => {
     showLevel('articles');
     try {
-      await loadArticles();
+      await Promise.all([loadArticles(), loadDefaultReaders().catch(() => {})]);
     } catch (error) {
       notify(error.message, 'error');
     }
@@ -584,10 +709,41 @@ export function bindSettingsEvents({ onSaved, onSignedOut }) {
   });
   for (const btn of document.querySelectorAll('#visibility-options .check-row')) {
     btn.addEventListener('click', () => {
-      if (!currentArticle || btn.dataset.visibility === currentArticle.visibility) return;
-      saveArticleAccess(btn.dataset.visibility, currentArticle.user_ids);
+      if (!currentArticle || btn.dataset.mode === articleMode(currentArticle)) return;
+      saveArticleAccess(btn.dataset.mode);
     });
   }
+  $('row-default-readers')?.addEventListener('click', async () => {
+    showLevel('readers');
+    try {
+      await Promise.all([
+        loadDefaultReaders(),
+        api.get('/api/admin/users?limit=200').then((res) => { usersCache = res.users ?? []; }),
+        loadLevels().catch(() => {}),
+      ]);
+      paintDefaultReaders();
+    } catch (error) {
+      notify(error.message, 'error');
+    }
+  });
+  for (const btn of document.querySelectorAll('#default-readers-options .check-row')) {
+    btn.addEventListener('click', () => {
+      if (btn.dataset.mode === defaultReaders.mode) return;
+      saveDefaultReaders(btn.dataset.mode);
+    });
+  }
+  let readersSearchTimer = null;
+  $('default-readers-search')?.addEventListener('input', () => {
+    clearTimeout(readersSearchTimer);
+    readersSearchTimer = setTimeout(async () => {
+      try {
+        const q = encodeURIComponent($('default-readers-search').value.trim());
+        const res = await api.get(`/api/admin/users?limit=200&q=${q}`);
+        usersCache = res.users ?? [];
+        paintDefaultReaders();
+      } catch { /* keep current list */ }
+    }, 250);
+  });
   $('article-comments-switch')?.addEventListener('click', async (event) => {
     if (!currentArticle) return;
     const next = event.currentTarget.getAttribute('aria-checked') !== 'true';

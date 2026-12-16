@@ -157,6 +157,51 @@ export function validateVisibility(value: unknown): 'default' | 'whitelist' | 'b
   throw errors.unprocessable('visibility must be one of: default, whitelist, blacklist');
 }
 
+export function validateAclKind(value: unknown): 'user' | 'level' {
+  if (value === 'user' || value === 'level') return value;
+  throw errors.unprocessable('acl_kind must be one of: user, level');
+}
+
+export type DefaultReadersMode =
+  | 'site'
+  | 'user_whitelist'
+  | 'user_blacklist'
+  | 'level_whitelist'
+  | 'level_blacklist';
+
+export function validateDefaultReadersMode(value: unknown): DefaultReadersMode {
+  if (
+    value === 'site' ||
+    value === 'user_whitelist' ||
+    value === 'user_blacklist' ||
+    value === 'level_whitelist' ||
+    value === 'level_blacklist'
+  ) {
+    return value;
+  }
+  throw errors.unprocessable(
+    'mode must be one of: site, user_whitelist, user_blacklist, level_whitelist, level_blacklist'
+  );
+}
+
+/** Level ids for a level black/white list; 0 means ordinary users. */
+export function validateLevelIds(value: unknown): number[] {
+  if (!Array.isArray(value)) {
+    throw errors.unprocessable('Field "level_ids" must be an array');
+  }
+  if (value.length > 500) {
+    throw errors.unprocessable('Field "level_ids" exceeds 500 entries');
+  }
+  const ids = new Set<number>();
+  for (const item of value) {
+    if (typeof item !== 'number' || !Number.isInteger(item) || item < 0) {
+      throw errors.unprocessable('Field "level_ids" must contain non-negative integer ids');
+    }
+    ids.add(item);
+  }
+  return [...ids];
+}
+
 /** Account ids for an article black/white list: unique positive integers. */
 export function validateUserIds(value: unknown): number[] {
   if (!Array.isArray(value)) {

@@ -89,6 +89,7 @@ export interface ArticleRecord {
   title: string;
   object_key: string;
   visibility: ArticleVisibility;
+  acl_kind: 'user' | 'level';
   comments_enabled: number;
   created_at: number;
 }

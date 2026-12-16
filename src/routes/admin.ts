@@ -11,8 +11,11 @@ import {
   parsePositiveInt,
   readJsonBody,
   validateArticleId,
+  validateAclKind,
   validateBanDays,
   validateBoolean,
+  validateDefaultReadersMode,
+  validateLevelIds,
   validateLevelColor,
   validateLevelName,
   validateUserIds,
@@ -21,6 +24,7 @@ import {
 import { requireAdmin } from '../middleware/auth';
 import { deleteArticle } from '../services/article';
 import { isBanned } from '../services/session';
+import { CONFIG_KEYS, getValue } from '../services/config';
 import * as q from '../database/queries';
 
 export interface AdminRouteCtx {
@@ -86,15 +90,17 @@ export async function getAdminArticle(ctx: AdminRouteCtx): Promise<Response> {
       title: article.title,
       created_at: article.created_at,
       visibility: article.visibility,
+      acl_kind: article.acl_kind,
       comments_enabled: article.comments_enabled === 1,
       like_count: await q.countLikes(env, id),
       comment_count: await q.countComments(env, id),
       user_ids: await q.getArticleAclUserIds(env, id),
+      level_ids: await q.getArticleAclLevelIds(env, id),
     },
   });
 }
 
-/** PATCH /api/admin/articles/:id — set visibility and its account list. */
+/** PATCH /api/admin/articles/:id — set visibility and its account/level list. */
 export async function patchAdminArticle(ctx: AdminRouteCtx): Promise<Response> {
   const { env, request, params } = ctx;
   await requireAdmin(env, request);
@@ -105,27 +111,93 @@ export async function patchAdminArticle(ctx: AdminRouteCtx): Promise<Response> {
   const body = await readJsonBody(request, 16 * 1024);
   // Validate all fields before writing any of them.
   let visibility = article.visibility;
+  let aclKind = article.acl_kind;
   let userIds = await q.getArticleAclUserIds(env, id);
-  const changeVisibility = body.visibility !== undefined || body.user_ids !== undefined;
+  let levelIds = await q.getArticleAclLevelIds(env, id);
+  const changeVisibility =
+    body.visibility !== undefined ||
+    body.acl_kind !== undefined ||
+    body.user_ids !== undefined ||
+    body.level_ids !== undefined;
   if (changeVisibility) {
     visibility = validateVisibility(body.visibility ?? article.visibility);
-    userIds = visibility === 'default' ? [] : validateUserIds(body.user_ids ?? userIds);
-    if ((await q.countExistingUsers(env, userIds)) !== userIds.length) {
-      throw errors.unprocessable('user_ids contains an account that does not exist');
+    aclKind = validateAclKind(body.acl_kind ?? article.acl_kind);
+    userIds = validateUserIds(body.user_ids ?? userIds);
+    levelIds = validateLevelIds(body.level_ids ?? levelIds);
+    if (visibility === 'default') {
+      userIds = [];
+      levelIds = [];
+    } else if (aclKind === 'user') {
+      levelIds = [];
+      if ((await q.countExistingUsers(env, userIds)) !== userIds.length) {
+        throw errors.unprocessable('user_ids contains an account that does not exist');
+      }
+    } else {
+      userIds = [];
+      if ((await q.countExistingLevels(env, levelIds)) !== levelIds.length) {
+        throw errors.unprocessable('level_ids contains a level that does not exist');
+      }
     }
   }
   let commentsEnabled = article.comments_enabled === 1;
   if (body.comments_enabled !== undefined) {
     commentsEnabled = validateBoolean(body.comments_enabled, 'comments_enabled');
   }
-  if (changeVisibility) await q.setArticleVisibility(env, id, visibility, userIds);
+  if (changeVisibility) {
+    await q.setArticleVisibility(env, id, visibility, aclKind, userIds, levelIds);
+  }
   if (body.comments_enabled !== undefined) {
     await q.setArticleCommentsEnabled(env, id, commentsEnabled);
   }
   return json({
     success: true,
-    article: { id, visibility, user_ids: userIds, comments_enabled: commentsEnabled },
+    article: {
+      id,
+      visibility,
+      acl_kind: aclKind,
+      user_ids: userIds,
+      level_ids: levelIds,
+      comments_enabled: commentsEnabled,
+    },
   });
+}
+
+/** GET /api/admin/default-readers — policy for visibility='default' articles. */
+export async function getDefaultReaders(ctx: AdminRouteCtx): Promise<Response> {
+  const { env, request } = ctx;
+  await requireAdmin(env, request);
+  return json({
+    success: true,
+    mode: (await getValue(env, CONFIG_KEYS.defaultReadersMode)) ?? 'site',
+    user_ids: await q.getDefaultReaderUserIds(env),
+    level_ids: await q.getDefaultReaderLevelIds(env),
+  });
+}
+
+/** PATCH /api/admin/default-readers — set the default allowed readers. */
+export async function patchDefaultReaders(ctx: AdminRouteCtx): Promise<Response> {
+  const { env, request } = ctx;
+  await requireAdmin(env, request);
+  const body = await readJsonBody(request, 16 * 1024);
+  const mode = validateDefaultReadersMode(body.mode);
+  let userIds = validateUserIds(body.user_ids ?? []);
+  let levelIds = validateLevelIds(body.level_ids ?? []);
+  if (mode === 'site') {
+    userIds = [];
+    levelIds = [];
+  } else if (mode.startsWith('user_')) {
+    levelIds = [];
+    if ((await q.countExistingUsers(env, userIds)) !== userIds.length) {
+      throw errors.unprocessable('user_ids contains an account that does not exist');
+    }
+  } else {
+    userIds = [];
+    if ((await q.countExistingLevels(env, levelIds)) !== levelIds.length) {
+      throw errors.unprocessable('level_ids contains a level that does not exist');
+    }
+  }
+  await q.setDefaultReaders(env, mode, userIds, levelIds);
+  return json({ success: true, mode, user_ids: userIds, level_ids: levelIds });
 }
 
 /** DELETE /api/admin/articles/:id — index, list entries and body. */
@@ -293,6 +365,8 @@ export const adminRoutes: Record<string, (ctx: AdminRouteCtx) => Promise<Respons
   'GET /api/admin/articles/:id': getAdminArticle,
   'PATCH /api/admin/articles/:id': patchAdminArticle,
   'DELETE /api/admin/articles/:id': deleteAdminArticle,
+  'GET /api/admin/default-readers': getDefaultReaders,
+  'PATCH /api/admin/default-readers': patchDefaultReaders,
   'GET /api/admin/users': getAdminUsers,
   'POST /api/admin/users/:id/ban': postBanUser,
   'POST /api/admin/users/:id/unban': postUnbanUser,

@@ -270,6 +270,8 @@ export async function updateLevel(
 /** Deleting a level returns its members to ordinary users. */
 export async function deleteLevel(env: Env, id: number): Promise<void> {
   await run(env, 'UPDATE authorized_user SET level_id = NULL WHERE level_id = ?', id);
+  await run(env, 'DELETE FROM article_level_acl WHERE level_id = ?', id);
+  await run(env, 'DELETE FROM default_reader_level_acl WHERE level_id = ?', id);
   await run(env, 'DELETE FROM user_levels WHERE id = ?', id);
 }
 
@@ -313,6 +315,7 @@ export async function deleteSessionsForUser(env: Env, userId: number): Promise<n
 export async function deleteUser(env: Env, id: number): Promise<void> {
   await run(env, 'DELETE FROM sessions WHERE user_id = ?', id);
   await run(env, 'DELETE FROM article_acl WHERE user_id = ?', id);
+  await run(env, 'DELETE FROM default_reader_acl WHERE user_id = ?', id);
   await run(env, 'DELETE FROM article_likes WHERE user_id = ?', id);
   await run(env, 'DELETE FROM article_comment_likes WHERE user_id = ?', id);
   await run(
@@ -438,7 +441,7 @@ export async function clearSecurity(env: Env): Promise<void> {
 
 export async function insertArticle(
   env: Env,
-  article: Omit<ArticleRecord, 'visibility' | 'comments_enabled'>
+  article: Omit<ArticleRecord, 'visibility' | 'acl_kind' | 'comments_enabled'>
 ): Promise<void> {
   await run(
     env,
@@ -450,7 +453,8 @@ export async function insertArticle(
   );
 }
 
-const ARTICLE_COLUMNS = 'a.id, a.title, a.object_key, a.visibility, a.comments_enabled, a.created_at';
+const ARTICLE_COLUMNS =
+  'a.id, a.title, a.object_key, a.visibility, a.acl_kind, a.comments_enabled, a.created_at';
 
 /** Who is reading: an account id (null for a guest) and the admin bypass. */
 export interface Viewer {
@@ -465,20 +469,41 @@ export interface Viewer {
 function visibleCondition(viewer: Viewer): { sql: string; bindings: unknown[] } {
   if (viewer.isAdmin) return { sql: '1 = 1', bindings: [] };
   const uid = viewer.userId;
+  // The viewer's level id (0 = ordinary user), resolved in SQL so every
+  // caller stays in agreement. Guests (uid NULL) match no list at all:
+  // every black/white-list mode, per-article or default, requires sign-in.
+  const levelOf = 'COALESCE((SELECT level_id FROM authorized_user WHERE id = ?), 0)';
+  const mode = "(SELECT value FROM system_config WHERE key = 'default_readers_mode')";
   return {
-    sql: `(a.visibility = 'default'
-      OR (a.visibility = 'blacklist' AND ? IS NOT NULL AND NOT EXISTS
+    sql: `(
+      (a.visibility = 'default' AND (
+        COALESCE(${mode}, 'site') = 'site'
+        OR (${mode} = 'user_whitelist' AND ? IS NOT NULL AND EXISTS
+              (SELECT 1 FROM default_reader_acl d WHERE d.user_id = ?))
+        OR (${mode} = 'user_blacklist' AND ? IS NOT NULL AND NOT EXISTS
+              (SELECT 1 FROM default_reader_acl d WHERE d.user_id = ?))
+        OR (${mode} = 'level_whitelist' AND ? IS NOT NULL AND EXISTS
+              (SELECT 1 FROM default_reader_level_acl d WHERE d.level_id = ${levelOf}))
+        OR (${mode} = 'level_blacklist' AND ? IS NOT NULL AND NOT EXISTS
+              (SELECT 1 FROM default_reader_level_acl d WHERE d.level_id = ${levelOf}))
+      ))
+      OR (a.visibility = 'blacklist' AND a.acl_kind = 'user' AND ? IS NOT NULL AND NOT EXISTS
             (SELECT 1 FROM article_acl acl WHERE acl.article_id = a.id AND acl.user_id = ?))
-      OR (a.visibility = 'whitelist' AND ? IS NOT NULL AND EXISTS
-            (SELECT 1 FROM article_acl acl WHERE acl.article_id = a.id AND acl.user_id = ?)))`,
-    bindings: [uid, uid, uid, uid],
+      OR (a.visibility = 'whitelist' AND a.acl_kind = 'user' AND ? IS NOT NULL AND EXISTS
+            (SELECT 1 FROM article_acl acl WHERE acl.article_id = a.id AND acl.user_id = ?))
+      OR (a.visibility = 'blacklist' AND a.acl_kind = 'level' AND ? IS NOT NULL AND NOT EXISTS
+            (SELECT 1 FROM article_level_acl acl WHERE acl.article_id = a.id AND acl.level_id = ${levelOf}))
+      OR (a.visibility = 'whitelist' AND a.acl_kind = 'level' AND ? IS NOT NULL AND EXISTS
+            (SELECT 1 FROM article_level_acl acl WHERE acl.article_id = a.id AND acl.level_id = ${levelOf}))
+    )`,
+    bindings: [uid, uid, uid, uid, uid, uid, uid, uid, uid, uid, uid, uid, uid, uid, uid, uid],
   };
 }
 
 export async function getArticleRecord(env: Env, id: string): Promise<ArticleRecord | null> {
   return one<ArticleRecord>(
     env,
-    'SELECT id, title, object_key, visibility, comments_enabled, created_at FROM articles WHERE id = ?',
+    'SELECT id, title, object_key, visibility, acl_kind, comments_enabled, created_at FROM articles WHERE id = ?',
     id
   );
 }
@@ -561,6 +586,7 @@ export async function articleIndex(
 
 export interface AdminArticleRow extends ArticleMeta {
   visibility: string;
+  acl_kind: string;
   comments_enabled: number;
   acl_count: number;
   like_count: number;
@@ -576,8 +602,9 @@ export async function listAdminArticles(
   const like = `%${needle.replace(/[\\%_]/g, (c) => `\\${c}`)}%`;
   return all<AdminArticleRow>(
     env,
-    `SELECT a.id, a.title, a.created_at, a.visibility, a.comments_enabled,
-            (SELECT COUNT(*) FROM article_acl acl WHERE acl.article_id = a.id) AS acl_count,
+    `SELECT a.id, a.title, a.created_at, a.visibility, a.acl_kind, a.comments_enabled,
+            (SELECT COUNT(*) FROM article_acl acl WHERE acl.article_id = a.id)
+              + (SELECT COUNT(*) FROM article_level_acl acl WHERE acl.article_id = a.id) AS acl_count,
             (SELECT COUNT(*) FROM article_likes l WHERE l.article_id = a.id) AS like_count,
             (SELECT COUNT(*) FROM article_comments c WHERE c.article_id = a.id) AS comment_count
        FROM articles a
@@ -599,19 +626,84 @@ export async function getArticleAclUserIds(env: Env, articleId: string): Promise
   return rows.map((r) => r.user_id);
 }
 
+export async function getArticleAclLevelIds(env: Env, articleId: string): Promise<number[]> {
+  const rows = await all<{ level_id: number }>(
+    env,
+    'SELECT level_id FROM article_level_acl WHERE article_id = ? ORDER BY level_id',
+    articleId
+  );
+  return rows.map((r) => r.level_id);
+}
+
 export async function setArticleVisibility(
   env: Env,
   articleId: string,
   visibility: string,
-  userIds: number[]
+  aclKind: 'user' | 'level',
+  userIds: number[],
+  levelIds: number[]
 ): Promise<void> {
   const statements = [
-    env.DB.prepare('UPDATE articles SET visibility = ? WHERE id = ?').bind(visibility, articleId),
+    env.DB.prepare('UPDATE articles SET visibility = ?, acl_kind = ? WHERE id = ?').bind(
+      visibility,
+      aclKind,
+      articleId
+    ),
     env.DB.prepare('DELETE FROM article_acl WHERE article_id = ?').bind(articleId),
+    env.DB.prepare('DELETE FROM article_level_acl WHERE article_id = ?').bind(articleId),
     ...userIds.map((userId) =>
       env.DB.prepare('INSERT OR IGNORE INTO article_acl (article_id, user_id) VALUES (?, ?)').bind(
         articleId,
         userId
+      )
+    ),
+    ...levelIds.map((levelId) =>
+      env.DB.prepare(
+        'INSERT OR IGNORE INTO article_level_acl (article_id, level_id) VALUES (?, ?)'
+      ).bind(articleId, levelId)
+    ),
+  ];
+  await env.DB.batch(statements);
+}
+
+// --- default allowed readers (policy for visibility = 'default') -----------
+
+export async function getDefaultReaderUserIds(env: Env): Promise<number[]> {
+  const rows = await all<{ user_id: number }>(
+    env,
+    'SELECT user_id FROM default_reader_acl ORDER BY user_id'
+  );
+  return rows.map((r) => r.user_id);
+}
+
+export async function getDefaultReaderLevelIds(env: Env): Promise<number[]> {
+  const rows = await all<{ level_id: number }>(
+    env,
+    'SELECT level_id FROM default_reader_level_acl ORDER BY level_id'
+  );
+  return rows.map((r) => r.level_id);
+}
+
+export async function setDefaultReaders(
+  env: Env,
+  mode: string,
+  userIds: number[],
+  levelIds: number[]
+): Promise<void> {
+  const statements = [
+    env.DB.prepare(
+      `INSERT INTO system_config (key, value, updated_at)
+       VALUES ('default_readers_mode', ?, unixepoch())
+       ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at`
+    ).bind(mode),
+    env.DB.prepare('DELETE FROM default_reader_acl'),
+    env.DB.prepare('DELETE FROM default_reader_level_acl'),
+    ...userIds.map((userId) =>
+      env.DB.prepare('INSERT OR IGNORE INTO default_reader_acl (user_id) VALUES (?)').bind(userId)
+    ),
+    ...levelIds.map((levelId) =>
+      env.DB.prepare('INSERT OR IGNORE INTO default_reader_level_acl (level_id) VALUES (?)').bind(
+        levelId
       )
     ),
   ];
@@ -620,6 +712,7 @@ export async function setArticleVisibility(
 
 export async function deleteArticleRecord(env: Env, id: string): Promise<void> {
   await run(env, 'DELETE FROM article_acl WHERE article_id = ?', id);
+  await run(env, 'DELETE FROM article_level_acl WHERE article_id = ?', id);
   await run(env, 'DELETE FROM article_likes WHERE article_id = ?', id);
   await run(
     env,
@@ -866,6 +959,19 @@ export async function countExistingUsers(env: Env, ids: number[]): Promise<numbe
     ...ids
   );
   return row?.n ?? 0;
+}
+
+/** Level ids that exist; 0 (ordinary users) always counts as existing. */
+export async function countExistingLevels(env: Env, ids: number[]): Promise<number> {
+  const real = ids.filter((id) => id > 0);
+  if (real.length === 0) return ids.length;
+  const marks = real.map(() => '?').join(', ');
+  const row = await one<{ n: number }>(
+    env,
+    `SELECT COUNT(*) AS n FROM user_levels WHERE id IN (${marks})`,
+    ...real
+  );
+  return (row?.n ?? 0) + (ids.length - real.length);
 }
 
 // ---------------------------------------------------------------------------
