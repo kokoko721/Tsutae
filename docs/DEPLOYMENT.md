@@ -29,7 +29,7 @@ npm install --include=dev
 ```bash
 npx wrangler d1 create tsutae-db          # 记下 database_id
 npx wrangler r2 bucket create tsutae-articles
-npx wrangler kv namespace create CONFIG_KV   # 记下 id
+npx wrangler kv namespace create tsutae-config   # 记下 id
 ```
 
 把返回值填进 `wrangler.jsonc`：

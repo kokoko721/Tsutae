@@ -25,7 +25,7 @@
   // Bindings — create the resources first, then paste the real ids:
   //   wrangler d1 create tsutae-db
   //   wrangler r2 bucket create tsutae-articles
-  //   wrangler kv namespace create CONFIG_KV
+  //   wrangler kv namespace create tsutae-config
   // -----------------------------------------------------------------
   "d1_databases": [
     {
