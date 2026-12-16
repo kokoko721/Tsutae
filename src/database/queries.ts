@@ -908,11 +908,14 @@ export interface CommentRow {
   like_count: number;
   liked: number;
   pinned_at: number | null;
+  pinned_by: number | null;
+  pinned_by_granted: number | null;
 }
 
 const COMMENT_SELECT = `SELECT c.id, c.article_id, c.user_id, c.parent_id,
        c.reply_to_user_id, ru.username AS reply_to_username,
-       ru.nickname AS reply_to_nickname, c.content, c.created_at, c.pinned_at,
+       ru.nickname AS reply_to_nickname, c.content, c.created_at, c.pinned_at, c.pinned_by,
+       (SELECT admin_granted FROM authorized_user WHERE id = c.pinned_by) AS pinned_by_granted,
        u.username, u.nickname, u.role, u.admin_granted, lv.name AS level_name,
        lv.color AS level_color, u.avatar_url,
        (SELECT COUNT(*) FROM article_comment_likes cl WHERE cl.comment_id = c.id) AS like_count,
@@ -1033,15 +1036,45 @@ export async function deleteComment(env: Env, id: string): Promise<void> {
 export async function setCommentPinned(
   env: Env,
   id: string,
-  pinned: boolean
+  articleId: string,
+  pinned: boolean,
+  pinnedBy: number
 ): Promise<boolean> {
-  await run(
-    env,
-    'UPDATE article_comments SET pinned_at = ? WHERE id = ?',
-    pinned ? nowSeconds() : null,
-    id
-  );
+  if (pinned) {
+    // One pinned comment per article: pinning replaces the previous pin.
+    await run(
+      env,
+      'UPDATE article_comments SET pinned_at = NULL, pinned_by = NULL WHERE article_id = ? AND pinned_at IS NOT NULL',
+      articleId
+    );
+    await run(
+      env,
+      'UPDATE article_comments SET pinned_at = ?, pinned_by = ? WHERE id = ?',
+      nowSeconds(),
+      pinnedBy,
+      id
+    );
+  } else {
+    await run(
+      env,
+      'UPDATE article_comments SET pinned_at = NULL, pinned_by = NULL WHERE id = ?',
+      id
+    );
+  }
   return pinned;
+}
+
+/** The currently pinned comment of an article, if any. */
+export async function getPinnedComment(
+  env: Env,
+  articleId: string
+): Promise<CommentRow | null> {
+  return one<CommentRow>(
+    env,
+    `${COMMENT_SELECT} WHERE c.article_id = ? AND c.pinned_at IS NOT NULL LIMIT 1`,
+    -1,
+    articleId
+  );
 }
 
 /** Toggle one account's like on a comment. */

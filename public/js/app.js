@@ -6,12 +6,12 @@
  * that navigation. No categories, no tags, no multi-level sections.
  */
 
-import { api } from './api.js?v=20261217t';
-import { renderMarkdown } from './markdown.js?v=20261217t';
-import { createNavigation } from './navigation.js?v=20261217t';
-import { applySiteTitle, applyTheme, fatal, notify, show, timezoneLabel } from './ui.js?v=20261217t';
-import { bindSettingsEvents, closeSettings, openSettings } from './settings.js?v=20261217t';
-import { BANNER_TEXT, LANGUAGES, applyLanguage, browserLanguage } from './i18n.js?v=20261217t';
+import { api } from './api.js?v=20261217u';
+import { renderMarkdown } from './markdown.js?v=20261217u';
+import { createNavigation } from './navigation.js?v=20261217u';
+import { applySiteTitle, applyTheme, fatal, notify, show, timezoneLabel } from './ui.js?v=20261217u';
+import { bindSettingsEvents, closeSettings, openSettings } from './settings.js?v=20261217u';
+import { BANNER_TEXT, LANGUAGES, applyLanguage, browserLanguage } from './i18n.js?v=20261217u';
 
 const $ = (id) => document.getElementById(id);
 
@@ -389,7 +389,10 @@ function commentNode(comment, isReply) {
     });
     actions.append(del);
   }
-  if (state.user?.role === 'admin') {
+  const ownerPinExists = (state.interactions?.comments ?? []).some(
+    (c) => c.pinned_by_owner || c.replies?.some((r) => r.pinned_by_owner)
+  );
+  if (state.user?.role === 'admin' && !(state.user.admin_granted && ownerPinExists)) {
     const pinBtn = document.createElement('button');
     pinBtn.className = 'comment-action pin-action';
     pinBtn.type = 'button';
@@ -398,6 +401,12 @@ function commentNode(comment, isReply) {
       try {
         const res = await api.post(`/api/comments/${encodeURIComponent(comment.id)}/pin`, {});
         comment.pinned = res.pinned;
+        if (res.pinned) {
+          for (const c of state.interactions.comments) {
+            if (c !== comment) c.pinned = false;
+            for (const r of c.replies ?? []) if (r !== comment) r.pinned = false;
+          }
+        }
         sortPinned();
         paintInteractions();
         notify(res.pinned ? '评论已置顶' : '已取消置顶', 'ok');
@@ -1043,7 +1052,7 @@ async function boot() {
   // 1. site not initialized yet -> wizard (backend decides, not the browser)
   if (!bootstrap.initialized) {
     show('setup');
-    const { initSetup } = await import('./setup.js?v=20261217t');
+    const { initSetup } = await import('./setup.js?v=20261217u');
     const wizard = initSetup({ onDone: () => boot() });
     try {
       await wizard.refresh();

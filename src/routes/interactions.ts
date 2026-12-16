@@ -45,6 +45,7 @@ interface PublicComment {
   liked: boolean;
   can_delete: boolean;
   pinned: boolean;
+  pinned_by_owner: boolean;
   replies: PublicComment[];
 }
 
@@ -87,6 +88,7 @@ function publicComment(
       row.user_id === viewerId ||
       (isAdmin && (isOwner || !(row.role === 'admin' && !row.admin_granted))),
     pinned: row.pinned_at !== null,
+    pinned_by_owner: row.pinned_at !== null && row.pinned_by_granted === 0,
     replies: [],
   };
 }
@@ -335,7 +337,15 @@ export async function postCommentPin(ctx: InteractionRouteCtx): Promise<Response
   const id = validateArticleId(params.id);
   const comment = await q.getComment(env, id);
   if (!comment) throw errors.notFound('Comment not found');
-  const pinned = await q.setCommentPinned(env, id, comment.pinned_at === null);
+  const wantPin = comment.pinned_at === null;
+  if (user.admin_granted) {
+    // An authorized manager cannot undo (or replace) the administrator's pin.
+    const current = await q.getPinnedComment(env, comment.article_id);
+    if (current && current.pinned_by_granted === 0) {
+      throw errors.forbidden('管理员设置的置顶不能取消');
+    }
+  }
+  const pinned = await q.setCommentPinned(env, id, comment.article_id, wantPin, user.id);
   return json({ success: true, pinned });
 }
 
