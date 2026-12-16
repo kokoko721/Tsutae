@@ -775,6 +775,19 @@ export async function getShareLink(
   return one(env, 'SELECT article_id, expires_at FROM share_links WHERE token_hash = ?', tokenHash);
 }
 
+export async function deleteShareLink(env: Env, tokenHash: string): Promise<void> {
+  await run(env, 'DELETE FROM share_links WHERE token_hash = ?', tokenHash);
+}
+
+/** Expired links are removed outright, not just refused. */
+export async function deleteExpiredShareLinks(env: Env): Promise<void> {
+  await run(
+    env,
+    'DELETE FROM share_links WHERE expires_at IS NOT NULL AND expires_at <= ?',
+    nowSeconds()
+  );
+}
+
 export async function deleteArticleRecord(env: Env, id: string): Promise<void> {
   await run(env, 'DELETE FROM article_acl WHERE article_id = ?', id);
   await run(env, 'DELETE FROM article_level_acl WHERE article_id = ?', id);

@@ -99,6 +99,7 @@ export async function postShare(ctx: ArticleRouteCtx): Promise<Response> {
     }
     expiresAt = nowSeconds() + Math.round(hours * 3600);
   }
+  await q.deleteExpiredShareLinks(env);
   const token = randomId(24);
   await q.insertShareLink(env, {
     token_hash: await sha256Hex(token),
@@ -114,9 +115,12 @@ export async function getShare(ctx: ArticleRouteCtx): Promise<Response> {
   const { env, params } = ctx;
   const token = params.token ?? '';
   if (!/^[A-Za-z0-9_-]{16,64}$/.test(token)) throw errors.notFound('Link not found');
-  const link = await q.getShareLink(env, await sha256Hex(token));
-  if (!link || (link.expires_at !== null && link.expires_at <= nowSeconds())) {
-    throw errors.notFound('Link not found or expired');
+  const tokenHash = await sha256Hex(token);
+  const link = await q.getShareLink(env, tokenHash);
+  if (!link) throw errors.notFound('Link not found');
+  if (link.expires_at !== null && link.expires_at <= nowSeconds()) {
+    await q.deleteShareLink(env, tokenHash);
+    throw errors.notFound('Link not found');
   }
   const article = await getArticleForShare(env, link.article_id);
   if (!article) throw errors.notFound('Article not found');
