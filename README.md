@@ -1,3 +1,5 @@
+<p align="center"><img src="public/assets/logo-banner.png" alt="Tsutae" width="480"></p>
+
 # Tsutae
 
 Tsutae 是一个运行在 Cloudflare Workers 上的个人博客。文章是 Markdown，通过发布接口发表；打开网站就能直接读最新一篇，旧文章会按年月日放进侧栏。

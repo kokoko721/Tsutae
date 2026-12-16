@@ -6,9 +6,9 @@
  * account sees its own account row and sign-out.
  */
 
-import { api } from './api.js?v=20261216f';
-import { renderQr, copyText } from './qr.js?v=20261216f';
-import { applySiteTitle, applyTheme, fillTimezoneSelect, notify } from './ui.js?v=20261216f';
+import { api } from './api.js?v=20261216g';
+import { renderQr, copyText } from './qr.js?v=20261216g';
+import { applySiteTitle, applyTheme, fillTimezoneSelect, notify } from './ui.js?v=20261216g';
 
 const $ = (id) => document.getElementById(id);
 let stagedSecret = null;
