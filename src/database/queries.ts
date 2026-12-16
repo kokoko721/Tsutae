@@ -907,11 +907,12 @@ export interface CommentRow {
   avatar_url: string | null;
   like_count: number;
   liked: number;
+  pinned_at: number | null;
 }
 
 const COMMENT_SELECT = `SELECT c.id, c.article_id, c.user_id, c.parent_id,
        c.reply_to_user_id, ru.username AS reply_to_username,
-       ru.nickname AS reply_to_nickname, c.content, c.created_at,
+       ru.nickname AS reply_to_nickname, c.content, c.created_at, c.pinned_at,
        u.username, u.nickname, u.role, u.admin_granted, lv.name AS level_name,
        lv.color AS level_color, u.avatar_url,
        (SELECT COUNT(*) FROM article_comment_likes cl WHERE cl.comment_id = c.id) AS like_count,
@@ -938,12 +939,16 @@ export async function listComments(
         AND (c.id IN (
               SELECT id FROM article_comments
                WHERE article_id = ? AND parent_id IS NULL
-               ORDER BY created_at DESC, rowid DESC LIMIT ? OFFSET ?)
+               ORDER BY pinned_at IS NULL, pinned_at DESC, created_at DESC, rowid DESC
+               LIMIT ? OFFSET ?)
              OR c.parent_id IN (
               SELECT id FROM article_comments
                WHERE article_id = ? AND parent_id IS NULL
-               ORDER BY created_at DESC, rowid DESC LIMIT ? OFFSET ?))
+               ORDER BY pinned_at IS NULL, pinned_at DESC, created_at DESC, rowid DESC
+               LIMIT ? OFFSET ?))
       ORDER BY CASE WHEN c.parent_id IS NULL THEN 0 ELSE 1 END,
+               CASE WHEN c.parent_id IS NULL AND c.pinned_at IS NOT NULL THEN 0 ELSE 1 END,
+               CASE WHEN c.parent_id IS NULL THEN -COALESCE(c.pinned_at, 0) ELSE 0 END,
                CASE WHEN c.parent_id IS NULL THEN -c.created_at ELSE c.created_at END,
                CASE WHEN c.parent_id IS NULL THEN -c.rowid ELSE c.rowid END`,
     viewerId ?? -1,
@@ -1022,6 +1027,21 @@ export async function deleteComment(env: Env, id: string): Promise<void> {
   );
   await run(env, 'DELETE FROM article_comments WHERE parent_id = ?', id);
   await run(env, 'DELETE FROM article_comments WHERE id = ?', id);
+}
+
+/** Pin or unpin a comment. Returns the new pinned state. */
+export async function setCommentPinned(
+  env: Env,
+  id: string,
+  pinned: boolean
+): Promise<boolean> {
+  await run(
+    env,
+    'UPDATE article_comments SET pinned_at = ? WHERE id = ?',
+    pinned ? nowSeconds() : null,
+    id
+  );
+  return pinned;
 }
 
 /** Toggle one account's like on a comment. */

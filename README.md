@@ -109,7 +109,7 @@ TOTP 密钥等同于发表权限。请放进密码管理器里，不要提交到
 2. 点 **Create Database**，名字填 `tsutae-db`，然后创建。
 3. 复制数据库的 **Database ID**，稍后要填进配置。
 4. 打开这个数据库的 **Console**（SQL 编辑器）。
-5. 回到 GitHub，打开 Fork 里的 `migrations/` 目录，把 `0001` 到 `0011` 十一个迁移文件按编号顺序，逐个复制全部内容粘贴到 Console 并执行。
+5. 回到 GitHub，打开 Fork 里的 `migrations/` 目录，把 `0001` 到 `0012` 十二个迁移文件按编号顺序，逐个复制全部内容粘贴到 Console 并执行。
 
 这一步会建好站点需要的全部表。只在第一次部署时做；以后如果项目新增迁移文件，再按编号执行新增的那一份。
 
@@ -360,7 +360,7 @@ Sign in to Cloudflare and create the three resources with the names below. Keepi
 2. Click **Create Database**, name it `tsutae-db`, and create it.
 3. Copy the **Database ID**; you will put it in the configuration shortly.
 4. Open the database's **Console** (SQL editor).
-5. Go back to GitHub, open the `migrations/` directory in your fork, and paste the full contents of the eleven migration files `0001` through `0011` into the Console in order, running each one.
+5. Go back to GitHub, open the `migrations/` directory in your fork, and paste the full contents of the twelve migration files `0001` through `0012` into the Console in order, running each one.
 
 This creates all the tables the site needs. Only do it on first deployment; if the project adds migration files later, run just the new one by number.
 

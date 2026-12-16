@@ -6,12 +6,12 @@
  * that navigation. No categories, no tags, no multi-level sections.
  */
 
-import { api } from './api.js?v=20261217s';
-import { renderMarkdown } from './markdown.js?v=20261217s';
-import { createNavigation } from './navigation.js?v=20261217s';
-import { applySiteTitle, applyTheme, fatal, notify, show, timezoneLabel } from './ui.js?v=20261217s';
-import { bindSettingsEvents, closeSettings, openSettings } from './settings.js?v=20261217s';
-import { BANNER_TEXT, LANGUAGES, applyLanguage, browserLanguage } from './i18n.js?v=20261217s';
+import { api } from './api.js?v=20261217t';
+import { renderMarkdown } from './markdown.js?v=20261217t';
+import { createNavigation } from './navigation.js?v=20261217t';
+import { applySiteTitle, applyTheme, fatal, notify, show, timezoneLabel } from './ui.js?v=20261217t';
+import { bindSettingsEvents, closeSettings, openSettings } from './settings.js?v=20261217t';
+import { BANNER_TEXT, LANGUAGES, applyLanguage, browserLanguage } from './i18n.js?v=20261217t';
 
 const $ = (id) => document.getElementById(id);
 
@@ -237,6 +237,12 @@ const HEART_SMALL =
 const COMMENT_SMALL =
   '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"/></svg>';
 
+function sortPinned() {
+  const comments = state.interactions?.comments ?? [];
+  comments.sort((a, b) =>
+    Number(b.pinned) - Number(a.pinned) || b.created_at - a.created_at);
+}
+
 function commentNode(comment, isReply) {
   const item = document.createElement('div');
   item.className = isReply ? 'comment-item reply-item' : 'comment-item';
@@ -382,6 +388,30 @@ function commentNode(comment, isReply) {
       }
     });
     actions.append(del);
+  }
+  if (state.user?.role === 'admin') {
+    const pinBtn = document.createElement('button');
+    pinBtn.className = 'comment-action pin-action';
+    pinBtn.type = 'button';
+    pinBtn.textContent = comment.pinned ? '取消置顶' : '置顶';
+    pinBtn.addEventListener('click', async () => {
+      try {
+        const res = await api.post(`/api/comments/${encodeURIComponent(comment.id)}/pin`, {});
+        comment.pinned = res.pinned;
+        sortPinned();
+        paintInteractions();
+        notify(res.pinned ? '评论已置顶' : '已取消置顶', 'ok');
+      } catch (error) {
+        notify(error.message, 'error');
+      }
+    });
+    actions.append(pinBtn);
+  }
+  if (comment.pinned) {
+    const badge = document.createElement('span');
+    badge.className = 'pinned-badge';
+    badge.textContent = '置顶';
+    actions.append(badge);
   }
   main.append(actions);
 
@@ -1013,7 +1043,7 @@ async function boot() {
   // 1. site not initialized yet -> wizard (backend decides, not the browser)
   if (!bootstrap.initialized) {
     show('setup');
-    const { initSetup } = await import('./setup.js?v=20261217s');
+    const { initSetup } = await import('./setup.js?v=20261217t');
     const wizard = initSetup({ onDone: () => boot() });
     try {
       await wizard.refresh();

@@ -50,9 +50,10 @@ export async function getSettings(ctx: SettingsCtx): Promise<Response> {
   const { env, request } = ctx;
   const { user } = await requireAuth(env, request);
   const isAdmin = user.role === 'admin';
+  const isOwner = isAdmin && !user.admin_granted;
   const prefs = await getPreferences(env);
-  const security = isAdmin ? await q.readSecurity(env) : null;
-  const pending = isAdmin ? await q.configGet(env, CONFIG_KEYS.pendingEncryptedSecret) : null;
+  const security = isOwner ? await q.readSecurity(env) : null;
+  const pending = isOwner ? await q.configGet(env, CONFIG_KEYS.pendingEncryptedSecret) : null;
 
   return json({
     success: true,
@@ -87,9 +88,10 @@ export async function getSettings(ctx: SettingsCtx): Promise<Response> {
       pref_theme: user.pref_theme,
       pref_timezone: user.pref_timezone,
       pref_language: user.pref_language,
+      admin_granted: Boolean(user.admin_granted),
       bound_at: user.created_at,
     },
-    totp: isAdmin
+    totp: isOwner
       ? {
           provisioned: Boolean(security?.encrypted_totp_secret),
           verified: security?.totp_verified === 1,
@@ -181,6 +183,7 @@ export async function patchSettings(ctx: SettingsCtx): Promise<Response> {
 export async function postRotateStart(ctx: SettingsCtx): Promise<Response> {
   const { env, request } = ctx;
   const { user } = await requireAdmin(env, request);
+  if (user.admin_granted) throw errors.forbidden('Only the administrator can rotate the publishing key.');
 
   const budget = LIMITS.setupTotpFailures();
   const gate = await enforce(env, `rotate:ip:${clientKey(request)}`, budget.limit, budget.window);
@@ -218,7 +221,8 @@ export async function postRotateStart(ctx: SettingsCtx): Promise<Response> {
 /** POST /api/settings/totp/rotate/verify — STEP B: commit (old key dies now). */
 export async function postRotateVerify(ctx: SettingsCtx): Promise<Response> {
   const { env, request } = ctx;
-  await requireAdmin(env, request);
+  const { user } = await requireAdmin(env, request);
+  if (user.admin_granted) throw errors.forbidden('Only the administrator can rotate the publishing key.');
 
   const budget = LIMITS.setupTotpFailures();
   const gate = await enforce(env, `rotate:verify:${clientKey(request)}`, budget.limit, budget.window);
@@ -249,7 +253,8 @@ export async function postRotateVerify(ctx: SettingsCtx): Promise<Response> {
 /** POST /api/settings/totp/rotate/cancel */
 export async function postRotateCancel(ctx: SettingsCtx): Promise<Response> {
   const { env, request } = ctx;
-  await requireAdmin(env, request);
+  const { user } = await requireAdmin(env, request);
+  if (user.admin_granted) throw errors.forbidden('Only the administrator can rotate the publishing key.');
   await clearPendingSecret(env);
   return json({ success: true, message: 'Rotation cancelled. The existing secret is unchanged.' });
 }

@@ -6,10 +6,10 @@
  * account sees its own account row and sign-out.
  */
 
-import { api } from './api.js?v=20261217s';
-import { renderQr, copyText } from './qr.js?v=20261217s';
-import { applySiteTitle, applyTheme, fillTimezoneSelect, notify } from './ui.js?v=20261217s';
-import { LANGUAGES, applyLanguage } from './i18n.js?v=20261217s';
+import { api } from './api.js?v=20261217t';
+import { renderQr, copyText } from './qr.js?v=20261217t';
+import { applySiteTitle, applyTheme, fillTimezoneSelect, notify } from './ui.js?v=20261217t';
+import { LANGUAGES, applyLanguage } from './i18n.js?v=20261217t';
 
 const $ = (id) => document.getElementById(id);
 let stagedSecret = null;
@@ -668,6 +668,7 @@ async function refresh(onSaved) {
     // User management appears once registration is open — and stays while
     // registered accounts exist, so bans can still be lifted afterwards.
     $('row-user-management').hidden = !(res.settings.allow_registration || res.user_count > 1);
+    $('publish-key-block').hidden = !res.totp;
     if (res.totp) {
       $('rotate-idle').hidden = Boolean(res.totp.rotation_pending);
       $('rotate-flow').hidden = !res.totp.rotation_pending;

@@ -62,8 +62,14 @@ export async function requireAuthOrPublicAccess(
 }
 
 /** The black/white-list identity of a reading request. */
-export function viewerOf(ctx: AuthedContext | null): { userId: number | null; isAdmin: boolean } {
-  return { userId: ctx?.user.id ?? null, isAdmin: ctx?.user.role === 'admin' };
+export function viewerOf(
+  ctx: AuthedContext | null
+): { userId: number | null; isAdmin: boolean; isOwner: boolean } {
+  return {
+    userId: ctx?.user.id ?? null,
+    isAdmin: ctx?.user.role === 'admin',
+    isOwner: ctx?.user.role === 'admin' && !ctx.user.admin_granted,
+  };
 }
 
 /** The upload API needs no web session, but the site must be initialized. */

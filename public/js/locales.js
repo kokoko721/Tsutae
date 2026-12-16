@@ -1,6 +1,11 @@
 /** UI translations keyed by the Simplified Chinese source string. */
 export const LOCALES = {
  "zh-Hant": {
+  "查看回复": "查看回覆",
+  "已取消置顶": "已取消置頂",
+  "评论已置顶": "評論已置頂",
+  "取消置顶": "取消置頂",
+  "置顶": "置頂",
   "${formatDate(link.expires_at)} 到期": "${formatDate(link.expires_at)} 到期",
   "链接已删除": "連結已刪除",
   "暂无有效链接": "暫無有效連結",
@@ -266,6 +271,11 @@ export const LOCALES = {
   "站点语言": "網站語言"
  },
  "ja": {
+  "查看回复": "返信を表示",
+  "已取消置顶": "固定を解除しました",
+  "评论已置顶": "コメントを固定しました",
+  "取消置顶": "固定を解除",
+  "置顶": "固定",
   "${formatDate(link.expires_at)} 到期": "${formatDate(link.expires_at)} まで",
   "链接已删除": "リンクを削除しました",
   "暂无有效链接": "有効なリンクはありません",
@@ -531,6 +541,11 @@ export const LOCALES = {
   "站点语言": "サイトの言語"
  },
  "ko": {
+  "查看回复": "답글 보기",
+  "已取消置顶": "고정이 해제되었습니다",
+  "评论已置顶": "댓글이 고정되었습니다",
+  "取消置顶": "고정 해제",
+  "置顶": "고정",
   "${formatDate(link.expires_at)} 到期": "${formatDate(link.expires_at)} 만료",
   "链接已删除": "링크가 삭제되었습니다",
   "暂无有效链接": "유효한 링크가 없습니다",
@@ -796,6 +811,11 @@ export const LOCALES = {
   "站点语言": "사이트 언어"
  },
  "en": {
+  "查看回复": "View Replies",
+  "已取消置顶": "Comment Unpinned",
+  "评论已置顶": "Comment Pinned",
+  "取消置顶": "Unpin",
+  "置顶": "Pin",
   "${formatDate(link.expires_at)} 到期": "Expires ${formatDate(link.expires_at)}",
   "链接已删除": "Link Deleted",
   "暂无有效链接": "No Active Links",
@@ -1061,6 +1081,11 @@ export const LOCALES = {
   "站点语言": "Site language"
  },
  "es": {
+  "查看回复": "Ver respuestas",
+  "已取消置顶": "Comentario desfijado",
+  "评论已置顶": "Comentario fijado",
+  "取消置顶": "Desfijar",
+  "置顶": "Fijar",
   "${formatDate(link.expires_at)} 到期": "Caduca el ${formatDate(link.expires_at)}",
   "链接已删除": "Enlace eliminado",
   "暂无有效链接": "No hay enlaces activos",

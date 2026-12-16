@@ -44,13 +44,15 @@ interface PublicComment {
   like_count: number;
   liked: boolean;
   can_delete: boolean;
+  pinned: boolean;
   replies: PublicComment[];
 }
 
 function publicComment(
   row: q.CommentRow,
   viewerId: number | null,
-  isAdmin: boolean
+  isAdmin: boolean,
+  isOwner = false
 ): PublicComment {
   return {
     id: row.id,
@@ -81,7 +83,10 @@ function publicComment(
         : null,
     like_count: row.like_count,
     liked: row.liked === 1,
-    can_delete: isAdmin || row.user_id === viewerId,
+    can_delete:
+      row.user_id === viewerId ||
+      (isAdmin && (isOwner || !(row.role === 'admin' && !row.admin_granted))),
+    pinned: row.pinned_at !== null,
     replies: [],
   };
 }
@@ -128,7 +133,7 @@ export async function getInteractions(ctx: InteractionRouteCtx): Promise<Respons
   const topLevel: PublicComment[] = [];
   const byId = new Map<string, PublicComment>();
   for (const row of comments) {
-    const view = publicComment(row, viewer.userId, viewer.isAdmin);
+    const view = publicComment(row, viewer.userId, viewer.isAdmin, viewer.isOwner);
     byId.set(view.id, view);
     if (!row.parent_id) topLevel.push(view);
   }
@@ -148,11 +153,14 @@ export async function getInteractions(ctx: InteractionRouteCtx): Promise<Respons
   });
 }
 
-function nestComments(rows: q.CommentRow[], viewer: { userId: number | null; isAdmin: boolean }) {
+function nestComments(
+  rows: q.CommentRow[],
+  viewer: { userId: number | null; isAdmin: boolean; isOwner?: boolean }
+) {
   const topLevel: PublicComment[] = [];
   const byId = new Map<string, PublicComment>();
   for (const row of rows) {
-    const view = publicComment(row, viewer.userId, viewer.isAdmin);
+    const view = publicComment(row, viewer.userId, viewer.isAdmin, viewer.isOwner);
     byId.set(view.id, view);
     if (!row.parent_id) topLevel.push(view);
   }
@@ -279,7 +287,10 @@ export async function deleteCommentRoute(ctx: InteractionRouteCtx): Promise<Resp
   const article = await q.getVisibleArticleRecord(env, comment.article_id, viewer);
   // Invisible article or someone else's comment: same 404 either way, so
   // comment ids cannot be probed for existence.
-  if (!article || (user.role !== 'admin' && comment.user_id !== user.id)) {
+  const ownerComment = comment.role === 'admin' && !comment.admin_granted;
+  const managerBlocked =
+    user.role === 'admin' && user.admin_granted && ownerComment && comment.user_id !== user.id;
+  if (!article || managerBlocked || (user.role !== 'admin' && comment.user_id !== user.id)) {
     throw errors.notFound('Comment not found');
   }
   if (user.role !== 'admin' && article.comments_enabled !== 1) {
@@ -315,6 +326,19 @@ export async function postCommentLike(ctx: InteractionRouteCtx): Promise<Respons
   return json({ success: true, liked: result.liked, like_count: result.likeCount });
 }
 
+/** POST /api/comments/:id/pin — administrators and authorized managers
+ *  toggle a comment's pinned state. */
+export async function postCommentPin(ctx: InteractionRouteCtx): Promise<Response> {
+  const { env, request, params } = ctx;
+  const { user } = await requireAuth(env, request);
+  if (user.role !== 'admin') throw errors.notFound('Comment not found');
+  const id = validateArticleId(params.id);
+  const comment = await q.getComment(env, id);
+  if (!comment) throw errors.notFound('Comment not found');
+  const pinned = await q.setCommentPinned(env, id, comment.pinned_at === null);
+  return json({ success: true, pinned });
+}
+
 export const interactionRoutes: Record<string, (ctx: InteractionRouteCtx) => Promise<Response>> = {
   'GET /api/articles/:id/interactions': getInteractions,
   'GET /api/articles/:id/comments': getCommentsPage,
@@ -322,4 +346,5 @@ export const interactionRoutes: Record<string, (ctx: InteractionRouteCtx) => Pro
   'POST /api/articles/:id/comments': postComment,
   'DELETE /api/comments/:id': deleteCommentRoute,
   'POST /api/comments/:id/like': postCommentLike,
+  'POST /api/comments/:id/pin': postCommentPin,
 };

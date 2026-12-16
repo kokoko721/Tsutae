@@ -1499,3 +1499,9 @@ body.share-mode .sidebar,
 body.share-mode .pager,
 body.share-mode #interaction-bar,
 body.share-mode #comment-section { display: none !important; }
+
+.pinned-badge {
+  border: 1px solid var(--accent); color: var(--accent);
+  border-radius: 6px; padding: 0 6px; font-size: 12px; line-height: 18px;
+  margin-left: 2px; flex: none;
+}
