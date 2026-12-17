@@ -6,10 +6,10 @@
  * account sees its own account row and sign-out.
  */
 
-import { api } from './api.js?v=20261218i';
-import { renderQr, copyText } from './qr.js?v=20261218i';
-import { applySiteTitle, applyTheme, fillTimezoneSelect, notify } from './ui.js?v=20261218i';
-import { LANGUAGES, applyLanguage } from './i18n.js?v=20261218i';
+import { api } from './api.js?v=20261218j';
+import { renderQr, copyText } from './qr.js?v=20261218j';
+import { applySiteTitle, applyTheme, fillTimezoneSelect, notify } from './ui.js?v=20261218j';
+import { LANGUAGES, applyLanguage } from './i18n.js?v=20261218j';
 
 const $ = (id) => document.getElementById(id);
 let stagedSecret = null;
@@ -126,6 +126,20 @@ function showLevel(name) {
   $('settings-back-label').textContent = meta.backLabel ?? '设置';
   document.querySelector('#modal-settings .modal-head')?.classList.toggle('has-back', Boolean(backTo));
   $('modal-settings').scrollTop = 0;
+  const entry = $('tag-readers-entry');
+  if (entry) entry.hidden = name !== 'readers';
+  // Hide the centred title when it would overlap the back label
+  const title = $('settings-title');
+  title.style.visibility = '';
+  if (backTo) {
+    const head = document.querySelector('#modal-settings .modal-head');
+    const back = $('btn-settings-back');
+    const headRect = head.getBoundingClientRect();
+    const backRect = back.getBoundingClientRect();
+    const titleWidth = title.getBoundingClientRect().width;
+    const titleLeft = headRect.left + headRect.width / 2 - titleWidth / 2;
+    if (titleLeft < backRect.right + 8) title.style.visibility = 'hidden';
+  }
 }
 
 // ------------------------------------------------------- article levels

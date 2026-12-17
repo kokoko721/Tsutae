@@ -316,6 +316,9 @@ export async function deleteUser(env: Env, id: number): Promise<void> {
   await run(env, 'DELETE FROM sessions WHERE user_id = ?', id);
   await run(env, 'DELETE FROM article_acl WHERE user_id = ?', id);
   await run(env, 'DELETE FROM default_reader_acl WHERE user_id = ?', id);
+  await run(env, 'DELETE FROM tag_acl WHERE user_id = ?', id);
+  await run(env, 'DELETE FROM new_tag_acl WHERE user_id = ?', id);
+  await run(env, 'DELETE FROM user_tag_prefs WHERE user_id = ?', id);
   await run(env, 'DELETE FROM article_likes WHERE user_id = ?', id);
   await run(env, 'DELETE FROM article_comment_likes WHERE user_id = ?', id);
   await run(
@@ -533,8 +536,38 @@ function visibleCondition(
   // every black/white-list mode, per-article or default, requires sign-in.
   const levelOf = 'COALESCE((SELECT level_id FROM authorized_user WHERE id = ?), 0)';
   const mode = "(SELECT value FROM system_config WHERE key = 'default_readers_mode')";
+  // Tag gate: an article passes when it has no tags, or any one of its tags
+  // is open to this viewer under that tag's own default-readers rule.
+  const tagGate = `(
+      NOT EXISTS (SELECT 1 FROM article_tags at WHERE at.article_id = a.id)
+      OR EXISTS (
+        SELECT 1 FROM article_tags at JOIN tags t ON t.id = at.tag_id
+        WHERE at.article_id = a.id AND (
+          t.default_mode = 'site'
+          OR (t.default_mode = 'user_whitelist' AND ? IS NOT NULL AND EXISTS
+                (SELECT 1 FROM tag_acl ta WHERE ta.tag_id = t.id AND ta.user_id = ?))
+          OR (t.default_mode = 'user_blacklist' AND ? IS NOT NULL AND NOT EXISTS
+                (SELECT 1 FROM tag_acl ta WHERE ta.tag_id = t.id AND ta.user_id = ?))
+          OR (t.default_mode = 'level_whitelist' AND ? IS NOT NULL AND EXISTS
+                (SELECT 1 FROM tag_level_acl tl WHERE tl.tag_id = t.id AND tl.level_id = ${levelOf}))
+          OR (t.default_mode = 'level_blacklist' AND ? IS NOT NULL AND NOT EXISTS
+                (SELECT 1 FROM tag_level_acl tl WHERE tl.tag_id = t.id AND tl.level_id = ${levelOf}))
+        )
+      )
+    )`;
+  // Content-display prefs (lists/archive/count/latest only, not direct
+  // article links): shown when untagged, or at least one tag is not hidden.
+  const prefsClause = applyPrefs
+    ? ` AND (
+      ? IS NULL
+      OR NOT EXISTS (SELECT 1 FROM article_tags at WHERE at.article_id = a.id)
+      OR EXISTS (SELECT 1 FROM article_tags at WHERE at.article_id = a.id
+        AND NOT EXISTS (SELECT 1 FROM user_tag_prefs p
+          WHERE p.user_id = ? AND p.tag_id = at.tag_id AND p.visible = 0))
+    )`
+    : '';
   return {
-    sql: `(
+    sql: `((
       (a.visibility = 'default' AND (
         COALESCE(${mode}, 'site') = 'site'
         OR (${mode} = 'user_whitelist' AND ? IS NOT NULL AND EXISTS
@@ -554,7 +587,8 @@ function visibleCondition(
             (SELECT 1 FROM article_level_acl acl WHERE acl.article_id = a.id AND acl.level_id = ${levelOf}))
       OR (a.visibility = 'whitelist' AND a.acl_kind = 'level' AND ? IS NOT NULL AND EXISTS
             (SELECT 1 FROM article_level_acl acl WHERE acl.article_id = a.id AND acl.level_id = ${levelOf}))
-    )`,
+    ) AND ${tagGate}${prefsClause})`,
+    // 16 base + 8 tag gate, plus 2 when content-display prefs apply.
     bindings: applyPrefs
       ? Array(26).fill(uid)
       : Array(24).fill(uid),
@@ -562,17 +596,23 @@ function visibleCondition(
 }
 
 /** Articles a signed-out visitor can read: default visibility while the
- *  default-readers rule follows the site. Only these enter the discovery
- *  layer (sitemap, share cards); anything restricted stays out. */
+ *  default-readers rule is unrestricted, and at least one tag (if any) is
+ *  unrestricted too. Only these enter the discovery layer (sitemap, share
+ *  cards); anything restricted stays out. */
 export async function listPublicArticles(
   env: Env
 ): Promise<Array<{ id: string; title: string; created_at: number }>> {
   return all(
     env,
-    `SELECT id, title, created_at FROM articles
-      WHERE visibility = 'default'
+    `SELECT id, title, created_at FROM articles a
+      WHERE a.visibility = 'default'
         AND COALESCE((SELECT value FROM system_config WHERE key = 'default_readers_mode'), 'site') = 'site'
-      ORDER BY created_at DESC
+        AND (
+          NOT EXISTS (SELECT 1 FROM article_tags at WHERE at.article_id = a.id)
+          OR EXISTS (SELECT 1 FROM article_tags at JOIN tags t ON t.id = at.tag_id
+            WHERE at.article_id = a.id AND t.default_mode = 'site')
+        )
+      ORDER BY a.created_at DESC
       LIMIT 5000`
   );
 }
