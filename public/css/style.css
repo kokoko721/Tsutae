@@ -1275,7 +1275,7 @@ html[data-resolved-theme="dark"] .toast, html[data-theme="dark"] .toast { backgr
 #interaction-bar {
   display: flex;
   align-items: center;
-  gap: 56px;
+  gap: 28px;
   margin-top: 56px;
   padding-top: 20px;
   border-top: 1px solid var(--hairline);
