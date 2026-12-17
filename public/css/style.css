@@ -1509,7 +1509,8 @@ body.share-mode #comment-section { display: none !important; }
 
 .comment-highlight { background: var(--surface-muted, rgba(0,113,227,.12)); border-radius: 12px; transition: background .4s; }
 
-.article-tags { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+.article-meta:has(+ .article-tags:not([hidden])) { margin-bottom: 12px; }
+.article-tags { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 30px; }
 .article-tags[hidden] { display: none !important; }
 .tag-chip {
   font-size: 13px; color: var(--fg-muted); background: var(--surface-muted, rgba(120,120,128,.14));
