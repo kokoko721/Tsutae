@@ -36,26 +36,28 @@ Tsutae 是一个运行在 Cloudflare Workers 上的个人博客。文章是 Mark
 
 ## 它能做什么
 
-- 首页直接显示最新文章，没有分类、标签和信息流。侧栏按年、月、日归档，文章多了可以独立滚动；手机上是全高抽屉。文章底部可以去更早或更新的一篇，只有在看旧文章时中间才会出现「最新文章」。
+- 首页直接显示最新文章，没有信息流。文章可以带标签，标签显示在文章时间下方。侧栏按年、月、日归档，文章多了可以独立滚动；手机上是全高抽屉。文章底部可以去更早或更新的一篇，只有在看旧文章时中间才会出现「最新文章」。
 - 默认只有首次初始化时绑定的 GitHub 账号（管理员）能登录。设置里有三个开关，按需打开：
   - **访问无需登录**：任何人都能阅读（默认关闭）。游客在侧栏底部有「GitHub 登录」按钮。
   - **允许注册**：其他人可以用 GitHub 账号登录并自动注册（默认关闭）。
   - **文章互动**：每篇文章底部出现评论与点赞（默认关闭）。
 - 账号有昵称和用户层级：注册完成都是普通用户（没有花标）；管理员在「用户管理 → 用户层级」里可以新增自定义层级（自己起名字，图标颜色绿/蓝/红/粉可选），再到每个用户的详情里给用户设置层级。管理员是内置层级，金色花标，同时拥有管理权限且不可被撤销；管理员可以把其他用户设为「授权管理」，同样拥有管理权限，之后可以撤销。昵称可以在设置里点「编辑」修改，昵称可以重复。普通用户只能改自己的昵称，站点设置和管理功能只有管理员能用。
-- 设置里有「文章管理」：可以删除文章，也可以给每篇文章单独设谁可以看——用户白名单、用户黑名单、层级白名单、层级黑名单四选一。文章管理顶部还有「默认允许的读者」，没有单独设置的文章统一按它决定（跟随站点设置，或上面四种名单）。
+- 设置里有「文章管理」：可以删除文章、给文章选标签，也可以给每篇文章单独设谁可以看——用户白名单、用户黑名单、层级白名单、层级黑名单四选一，所有名单里都可以勾选「访客」。文章管理顶部还有「默认允许的读者」，没有单独设置的文章统一按它决定（不限制，或上面四种名单）；在里面还能进「标签默认读者设置」，给每个标签单独设默认允许的读者，并设置新标签创建后默认允许的读者。文章带多个标签时，任一标签对读者开放即可看。
+- 文章管理里有「标签管理」：可以手动新增标签、修改标签名、删除标签（删标签不删文章）。没有标签的文章默认归入「未分类」；未分类不能和其他标签共存，选未分类会清除其他标签，选其他标签会自动去掉未分类；未分类不能改名或删除。每个用户在设置里有「内容显示」，列出对自己开放的标签，可以勾选显示哪些标签的内容，只对自己有效（蓝色圆圈对勾表示显示）。
 - 开启注册后设置里有「用户管理」：可以按 ID、用户名或昵称搜索用户，封锁（可选时长或永久）或彻底删除用户。被封锁的账号登录后只会看到锁屏提示和可用日期。
-- 管理员在「设置 → 临时链接」开启后，文章下方出现转发图标：选有效期生成临时链接，持链接者只能看被分享的那一篇（顶部闹钟倒计时，无互动功能），到期失效；管理员可决定是否开放永久有效与最长有效时间。
-- 文章互动开启后，登录用户可以点赞、发表评论（评论显示昵称与身份花标，作者和管理员可删除）；评论默认收起、点评论图标展开，发表框与评论列表分开，评论在固定高度区域内滚动加载，评论本身也可以被点赞和回复，回复里再回复时正文前带灰色的「回复 @GitHub用户名」。每篇文章还可以在「文章管理」里单独关闭评论区。点赞与评论都存在 Cloudflare D1 里，由 Worker 提供接口，不依赖外部服务。
+- 管理员在「设置 → 临时链接」开启后，文章下方出现转发图标：选有效期生成临时链接，持链接者只能看被分享的那一篇（顶部闹钟倒计时，无互动功能），到期失效；管理员可决定是否开放永久有效与最长有效时间；已生成的有效链接会列在同一页面，可以逐条删除作废。
+- 文章互动开启后，登录用户可以点赞、发表评论（评论显示昵称与身份花标，作者和管理员可删除）；评论默认收起、点评论图标展开，发表框与评论列表分开，评论在固定高度区域内滚动加载，评论本身也可以被点赞和回复，回复默认收起、点开查看，回复里再回复时正文前带灰色的「回复 @GitHub用户名」。管理员和授权管理可以把一条顶层评论置顶（每篇最多一条，授权管理不能取消管理员的置顶）。文章下方的互动顺序是评论、点赞、转发。每篇文章还可以在「文章管理」里单独关闭评论区。点赞与评论都存在 Cloudflare D1 里，由 Worker 提供接口，不依赖外部服务。
 - 发表文章不用网站 Cookie，只需要用 TOTP 密钥生成当前 6 位动态码。设置里可以轮换发布密钥，二维码是圆润风格的。
 - Markdown 原文保存在私有 R2 中，文章索引、账号、评论和站点状态保存在 D1；全部功能只用 Cloudflare Workers 与 Cloudflare 的服务实现。
 - 站点标题可以在设置里改。每个账号都能在设置里选只对自己生效的主题和时区（也可以跟随站点）；管理员另外能设站点默认主题和时区。设置改完立即生效，没有保存按钮。设置里有「语言」，可选简体中文、繁体中文、日语、韩语、英语、西班牙语，只对自己生效（管理员另能设站点语言）；没手动选过且浏览器语言与站点不同时，顶部会出现语言横幅。设置里还有「评论足迹」，能看到自己发过的评论，点击跳转到对应文章。打开网站时归档侧栏默认关闭，需要时点左上角展开。
 - 设置里有「此项目」，点击跳转到 GitHub 仓库。
+- 文章有真实链接 `/a/<id>`，分享到社交平台会显示标题、摘要和封面图的分享卡片；站点提供动态生成的 `sitemap.xml` 与 `robots.txt`，只收录访客可见的文章（没有 RSS）。访问不存在的页面会看到 404 页面。
 
 ## 怎么发表文章
 
 初始化完成后，发表需要三样东西：你的站点地址、初始化时生成的 TOTP 密钥，以及 [docs/PUBLISHING-API.md](docs/PUBLISHING-API.md) 里的请求格式。
 
-接口只接收标题和 Markdown 正文：
+接口接收标题、Markdown 正文和可选的标签数组：
 
 ```http
 POST /api/upload
@@ -67,7 +69,8 @@ User-Agent: Tsutae-Publisher/1.0
 ```json
 {
   "title": "今日信息汇总",
-  "content": "# 今日信息汇总\n\nMarkdown 正文……"
+  "content": "# 今日信息汇总\n\nMarkdown 正文……",
+  "tags": ["新闻"]
 }
 ```
 
@@ -75,6 +78,8 @@ User-Agent: Tsutae-Publisher/1.0
 
 - 同一个 30 秒时间窗口只能成功上传一篇，这是防重放设计。
 - 请给请求设置一个能说明自身用途的 `User-Agent`，例如 `Tsutae-Publisher/1.0`。直接使用某些 HTTP 库的默认标识，可能会被 Cloudflare 以 1010 错误拦下。
+
+`tags` 可选，最多 20 个；已有的标签直接归入，不存在的新建并套用「新标签创建后默认允许的读者」。不带标签（或带了「未分类」）的文章归入未分类。
 
 如果 Markdown 第一行的一级标题和 `title` 完全一样，阅读页不会把标题显示两遍。
 
@@ -287,26 +292,28 @@ User management (search, level seals, blocking, and deletion):
 
 ## What it can do
 
-- The home page shows the latest post directly — no categories, tags, or feed. The sidebar archives by year, month, and day and scrolls on its own when there are many posts; on mobile it is a full-height drawer. At the bottom of a post you can go to the older or newer one, and "Latest post" only appears in the middle while you are reading an old post.
+- The home page shows the latest post directly — no feed. Posts can carry tags, shown under the post time. The sidebar archives by year, month, and day and scrolls on its own when there are many posts; on mobile it is a full-height drawer. At the bottom of a post you can go to the older or newer one, and "Latest post" only appears in the middle while you are reading an old post.
 - By default, only the GitHub account bound during first-time setup (the administrator) can sign in. Settings has three switches to turn on as needed:
   - **Access without signing in**: anyone can read (off by default). Guests get a "Sign in with GitHub" button at the bottom of the sidebar.
   - **Allow registration**: other people can sign in with a GitHub account and are registered automatically (off by default).
   - **Post interactions**: comments and likes appear at the bottom of every post (off by default).
 - Accounts have nicknames and user levels: everyone who registers starts as a regular user (no seal); the administrator can add custom levels under "User management → User levels" (choose the name, and the seal color from green/blue/red/pink), then assign a level from each user's detail page. The administrator is a built-in level with a gold seal and full admin permissions and cannot be demoted; the administrator can make other users managers, who also get full admin permissions and can be demoted again later. Nicknames can be changed by tapping "Edit" in Settings, and nicknames may repeat. Regular users can only change their own nickname; site settings and management features are administrator-only.
-- Settings has "Post management": delete posts, and choose who can see each post individually — user allowlist, user blocklist, level allowlist, or level blocklist. At the top of post management is "Default allowed readers", which decides for posts without their own setting (follow the site settings, or one of the four lists above).
+- Settings has "Post management": delete posts, pick a post's tags, and choose who can see each post individually — user allowlist, user blocklist, level allowlist, or level blocklist; every list can include "Guest". At the top of post management is "Default allowed readers", which decides for posts without their own setting (no restriction, or one of the four lists above); inside it, "Tag Default Readers" sets the default readers for each tag and for newly created tags. A post with several tags is visible when any one of its tags is open to the reader.
+- Post management has "Tag Management": create tags manually, rename them, or delete them (deleting a tag does not delete posts). Posts without tags belong to the exclusive "Uncategorized" tag, which cannot coexist with other tags — choosing it clears the rest, choosing another tag removes it — and cannot be renamed or deleted. Every user has "Content Display" in Settings, listing the tags open to them with blue-circle checkmarks to choose which tags' content is shown, for themselves only.
 - Once registration is on, Settings has "User management": search users by ID, username, or nickname, block them (for a chosen duration or permanently), or delete them entirely. A blocked account that signs in only sees a lock screen with the date it becomes available again.
-- Once the administrator enables "Settings → Temporary Links", a share icon appears under each post: pick a lifetime to mint a temporary link; whoever holds it sees only that post (alarm-clock countdown at the top, no interactions) until it expires. The administrator decides whether permanent links are allowed and the maximum lifetime.
-- With post interactions on, signed-in users can like and comment (comments show nicknames and level seals; the author and the administrator can delete them); comments are folded until you tap the comment icon, the composer stays separate, and comments scroll and load inside a fixed-height region, and comments themselves can be liked and replied to — a reply to a reply is prefixed with a gray "Reply to @GitHubUsername". Each post's comment section can also be turned off individually in "Post management". Likes and comments live in Cloudflare D1 and are served by the Worker, with no external services involved.
+- Once the administrator enables "Settings → Temporary Links", a share icon appears under each post: pick a lifetime to mint a temporary link; whoever holds it sees only that post (alarm-clock countdown at the top, no interactions) until it expires. The administrator decides whether permanent links are allowed and the maximum lifetime; active links are listed on the same page and can be revoked one by one.
+- With post interactions on, signed-in users can like and comment (comments show nicknames and level seals; the author and the administrator can delete them); comments are folded until you tap the comment icon, the composer stays separate, and comments scroll and load inside a fixed-height region, and comments themselves can be liked and replied to — replies are collapsed until opened, and a reply to a reply is prefixed with a gray "Reply to @GitHubUsername". The administrator and managers can pin one top-level comment per post (a manager cannot unpin the administrator's pin). The interaction row under a post is comment, like, share, in that order. Each post's comment section can also be turned off individually in "Post management". Likes and comments live in Cloudflare D1 and are served by the Worker, with no external services involved.
 - Publishing a post needs no site cookie, just the current 6-digit code generated from your TOTP secret. The publishing secret can be rotated in Settings, and the QR code has a rounded style.
 - Markdown source is stored in a private R2 bucket; the post index, accounts, comments, and site state live in D1. Everything is built only on Cloudflare Workers and Cloudflare services.
 - The site title can be changed in Settings. Every account can pick a theme and timezone that apply only to itself (or follow the site); the administrator additionally sets the site-wide default theme and timezone. Settings take effect immediately — there is no save button. Settings has "Language" — Simplified Chinese, Traditional Chinese, Japanese, Korean, English or Spanish, applying only to your account (the administrator also sets the site language); if you have never chosen and your browser language differs from the site language, a language banner appears at the top. Settings also has "Comment history", where you can see comments you have posted and tap through to the post. The archive sidebar starts closed when the site opens; tap the top-left corner to expand it.
 - Settings has "This project", which links to the GitHub repository.
+- Posts have real URLs (`/a/<id>`) with share cards (title, summary, cover image) for social platforms; the site serves a dynamic `sitemap.xml` and `robots.txt` covering only guest-readable posts (no RSS). Unknown pages show a 404 page.
 
 ## Publishing a post
 
 After setup, publishing takes three things: your site address, the TOTP secret generated during setup, and the request format in [docs/PUBLISHING-API.md](docs/PUBLISHING-API.md).
 
-The API accepts only a title and the Markdown body:
+The API accepts a title, the Markdown body, and an optional array of tags:
 
 ```http
 POST /api/upload
@@ -318,7 +325,8 @@ User-Agent: Tsutae-Publisher/1.0
 ```json
 {
   "title": "Today's news roundup",
-  "content": "# Today's news roundup\n\nMarkdown body…"
+  "content": "# Today's news roundup\n\nMarkdown body…",
+  "tags": ["News"]
 }
 ```
 
@@ -326,6 +334,8 @@ Two easy pitfalls:
 
 - Only one post can be published successfully per 30-second window; this is replay protection by design.
 - Give your request a descriptive `User-Agent`, such as `Tsutae-Publisher/1.0`. The default identifier of some HTTP libraries can be blocked by Cloudflare with error 1010.
+
+`tags` is optional, up to 20; existing tags are joined, new ones are created with the default readers for new tags. Posts without tags (or tagged "Uncategorized") belong to Uncategorized.
 
 If the first line of the Markdown is a level-one heading identical to `title`, the reading page will not show the title twice.
 
