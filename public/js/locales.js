@@ -1,6 +1,10 @@
 /** UI translations keyed by the Simplified Chinese source string. */
 export const LOCALES = {
  "zh-Hant": {
+  "下面勾选层级的看不到（包括访客），其他人可以看": "下面勾選層級的看不到（包括訪客），其他人可以看",
+  "下面勾选的看不到（包括访客），其他人可以看": "下面勾選的看不到（包括訪客），其他人可以看",
+  "没有登录的访问者": "沒有登入的訪問者",
+  "访客": "訪客",
   "标签": "標籤",
   "未分类": "未分類",
   "新增标签": "新增標籤",
@@ -289,6 +293,10 @@ export const LOCALES = {
   "站点语言": "網站語言"
  },
  "ja": {
+  "下面勾选层级的看不到（包括访客），其他人可以看": "下で選択したレベルの人（ゲストを含む）は見られず、それ以外の人は見られます",
+  "下面勾选的看不到（包括访客），其他人可以看": "下で選択した人（ゲストを含む）は見られず、それ以外の人は見られます",
+  "没有登录的访问者": "ログインしていない訪問者",
+  "访客": "ゲスト",
   "标签": "タグ",
   "未分类": "未分類",
   "新增标签": "タグを追加",
@@ -577,6 +585,10 @@ export const LOCALES = {
   "站点语言": "サイトの言語"
  },
  "ko": {
+  "下面勾选层级的看不到（包括访客），其他人可以看": "아래에서 선택한 등급(방문자 포함)은 볼 수 없고, 나머지는 볼 수 있습니다",
+  "下面勾选的看不到（包括访客），其他人可以看": "아래에서 선택한 대상(방문자 포함)은 볼 수 없고, 나머지는 볼 수 있습니다",
+  "没有登录的访问者": "로그인하지 않은 방문자",
+  "访客": "방문자",
   "标签": "태그",
   "未分类": "미분류",
   "新增标签": "태그 추가",
@@ -865,6 +877,10 @@ export const LOCALES = {
   "站点语言": "사이트 언어"
  },
  "en": {
+  "下面勾选层级的看不到（包括访客），其他人可以看": "The levels checked below (including guests) cannot see it; everyone else can",
+  "下面勾选的看不到（包括访客），其他人可以看": "Those checked below (including guests) cannot see it; everyone else can",
+  "没有登录的访问者": "Visitors who are not signed in",
+  "访客": "Guest",
   "标签": "Tags",
   "未分类": "Uncategorized",
   "新增标签": "Add Tag",
@@ -1153,6 +1169,10 @@ export const LOCALES = {
   "站点语言": "Site language"
  },
  "es": {
+  "下面勾选层级的看不到（包括访客），其他人可以看": "Los niveles marcados abajo (incluidos invitados) no pueden verlo; los demás sí",
+  "下面勾选的看不到（包括访客），其他人可以看": "Los marcados abajo (incluidos invitados) no pueden verlo; los demás sí",
+  "没有登录的访问者": "Visitantes que no han iniciado sesión",
+  "访客": "Invitado",
   "标签": "Etiquetas",
   "未分类": "Sin categoría",
   "新增标签": "Añadir etiqueta",

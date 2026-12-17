@@ -107,13 +107,15 @@ test('article visibility is whitelisted', () => {
   }
 });
 
-test('black/white list ids are unique positive integers', () => {
+test('black/white list ids are unique integers, -1 is the guest', () => {
   assert.deepEqual(validateUserIds([3, 1, 3]), [3, 1]);
+  assert.deepEqual(validateUserIds([-1, 2]), [-1, 2]);
   assert.deepEqual(validateUserIds([]), []);
   assert.throws(() => validateUserIds('1'), /must be an array/);
-  assert.throws(() => validateUserIds([0]), /positive integer/);
-  assert.throws(() => validateUserIds([1.5]), /positive integer/);
-  assert.throws(() => validateUserIds(['2']), /positive integer/);
+  assert.throws(() => validateUserIds([0]), /integer ids/);
+  assert.throws(() => validateUserIds([-2]), /integer ids/);
+  assert.throws(() => validateUserIds([1.5]), /integer ids/);
+  assert.throws(() => validateUserIds(['2']), /integer ids/);
 });
 
 test('acl kind, level ids and default readers mode are whitelisted', () => {
@@ -121,7 +123,8 @@ test('acl kind, level ids and default readers mode are whitelisted', () => {
   assert.equal(validateAclKind('level'), 'level');
   assert.throws(() => validateAclKind('group'), /user, level/);
   assert.deepEqual(validateLevelIds([0, 2, 2]), [0, 2]);
-  assert.throws(() => validateLevelIds([-1]), /non-negative/);
+  assert.deepEqual(validateLevelIds([-1, 0]), [-1, 0]);
+  assert.throws(() => validateLevelIds([-2]), /integer ids/);
   for (const good of ['site', 'user_whitelist', 'user_blacklist', 'level_whitelist', 'level_blacklist']) {
     assert.equal(validateDefaultReadersMode(good), good);
   }

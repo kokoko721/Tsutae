@@ -6,10 +6,10 @@
  * account sees its own account row and sign-out.
  */
 
-import { api } from './api.js?v=20261218j';
-import { renderQr, copyText } from './qr.js?v=20261218j';
-import { applySiteTitle, applyTheme, fillTimezoneSelect, notify } from './ui.js?v=20261218j';
-import { LANGUAGES, applyLanguage } from './i18n.js?v=20261218j';
+import { api } from './api.js?v=20261218k';
+import { renderQr, copyText } from './qr.js?v=20261218k';
+import { applySiteTitle, applyTheme, fillTimezoneSelect, notify } from './ui.js?v=20261218k';
+import { LANGUAGES, applyLanguage } from './i18n.js?v=20261218k';
 
 const $ = (id) => document.getElementById(id);
 let stagedSecret = null;
@@ -155,9 +155,9 @@ const MODE_HINTS = {
   site: '按站点规则：开启「访问无需登录」时任何人可看，否则登录后可看',
   default: '按「默认允许的读者」的设置决定谁可以看这篇文章',
   user_whitelist: '只有你和下面勾选的用户可以看，其他人连标题都看不到',
-  user_blacklist: '下面勾选的用户看不到；未登录的游客也看不到，其他登录用户可以看',
+  user_blacklist: '下面勾选的看不到（包括访客），其他人可以看',
   level_whitelist: '只有你和下面勾选层级的用户可以看，其他人连标题都看不到',
-  level_blacklist: '下面勾选层级的用户看不到；未登录的游客也看不到，其他登录用户可以看',
+  level_blacklist: '下面勾选层级的看不到（包括访客），其他人可以看',
 };
 const articleMode = (a) =>
   a.visibility === 'default' ? 'default' : `${a.acl_kind ?? 'user'}_${a.visibility}`;
@@ -205,7 +205,7 @@ function aclLevelRow(level, chosen, onToggle) {
   }
   main.append(
     title,
-    el('span', 'list-sub', level.id === 0 ? '没有自定义层级的注册用户' : `${level.user_count ?? 0} 人`)
+    el('span', 'list-sub', level.id === -1 ? '没有登录的访问者' : level.id === 0 ? '没有自定义层级的注册用户' : `${level.user_count ?? 0} 人`)
   );
   const check = el('span', 'acl-check');
   check.innerHTML = ACL_CHECK_SVG;
@@ -215,6 +215,7 @@ function aclLevelRow(level, chosen, onToggle) {
 }
 
 const aclLevelOptions = () => [
+  { id: -1, name: '访客', color: null },
   { id: 0, name: '普通用户', color: null },
   ...levelsCache,
 ];
@@ -232,11 +233,21 @@ function paintAclPicker(list, kind, chosenIds, onToggle) {
     }
     return;
   }
+  const guestRow = el('button', `list-row${chosen.has(-1) ? ' selected' : ''}`);
+  guestRow.type = 'button';
+  const guestMain = el('span', 'list-main');
+  guestMain.append(el('span', 'list-title', '访客'));
+  guestMain.append(el('span', 'list-sub', '没有登录的访问者'));
+  const guestCheck = el('span', 'acl-check');
+  guestCheck.innerHTML = ACL_CHECK_SVG;
+  guestRow.append(guestMain, guestCheck);
+  guestRow.addEventListener('click', () => onToggle(-1));
+  list.append(guestRow);
   for (const user of usersCache) {
     if (user.role === 'admin') continue;
     list.append(aclUserRow(user, chosen.has(user.id), () => onToggle(user.id)));
   }
-  if (list.childElementCount === 0) {
+  if (list.childElementCount === 1) {
     list.append(el('p', 'panel-empty', '还没有注册用户。开启「允许注册」后，用户会出现在这里'));
   }
 }

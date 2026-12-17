@@ -531,32 +531,32 @@ function visibleCondition(
     };
   }
   const uid = viewer.userId;
-  // The viewer's level id (0 = ordinary user), resolved in SQL so every
-  // caller stays in agreement. Guests (uid NULL) match no list at all:
-  // every black/white-list mode, per-article or default, requires sign-in.
-  const levelOf = 'COALESCE((SELECT level_id FROM authorized_user WHERE id = ?), 0)';
+  // Guests are list member -1 in both user and level lists, so black/white
+  // lists can include or exclude 访客 explicitly. Level 0 = ordinary user.
+  const me = 'COALESCE(?, -1)';
+  const levelOf = 'COALESCE((SELECT level_id FROM authorized_user WHERE id = ?), CASE WHEN ? IS NULL THEN -1 ELSE 0 END)';
   const mode = "(SELECT value FROM system_config WHERE key = 'default_readers_mode')";
-  // Tag gate: an article passes when it has no tags, or any one of its tags
-  // is open to this viewer under that tag's own default-readers rule.
+  const userWhite = (table: string, cond: string) =>
+    `EXISTS (SELECT 1 FROM ${table} WHERE ${cond}user_id = ${me})`;
+  const userBlack = (table: string, cond: string) =>
+    `NOT EXISTS (SELECT 1 FROM ${table} WHERE ${cond}user_id = ${me})`;
+  const levelWhite = (table: string, cond: string) =>
+    `EXISTS (SELECT 1 FROM ${table} WHERE ${cond}level_id = ${levelOf})`;
+  const levelBlack = (table: string, cond: string) =>
+    `NOT EXISTS (SELECT 1 FROM ${table} WHERE ${cond}level_id = ${levelOf})`;
   const tagGate = `(
       NOT EXISTS (SELECT 1 FROM article_tags at WHERE at.article_id = a.id)
       OR EXISTS (
         SELECT 1 FROM article_tags at JOIN tags t ON t.id = at.tag_id
         WHERE at.article_id = a.id AND (
           t.default_mode = 'site'
-          OR (t.default_mode = 'user_whitelist' AND ? IS NOT NULL AND EXISTS
-                (SELECT 1 FROM tag_acl ta WHERE ta.tag_id = t.id AND ta.user_id = ?))
-          OR (t.default_mode = 'user_blacklist' AND ? IS NOT NULL AND NOT EXISTS
-                (SELECT 1 FROM tag_acl ta WHERE ta.tag_id = t.id AND ta.user_id = ?))
-          OR (t.default_mode = 'level_whitelist' AND ? IS NOT NULL AND EXISTS
-                (SELECT 1 FROM tag_level_acl tl WHERE tl.tag_id = t.id AND tl.level_id = ${levelOf}))
-          OR (t.default_mode = 'level_blacklist' AND ? IS NOT NULL AND NOT EXISTS
-                (SELECT 1 FROM tag_level_acl tl WHERE tl.tag_id = t.id AND tl.level_id = ${levelOf}))
+          OR (t.default_mode = 'user_whitelist' AND ${userWhite('tag_acl ta', 'ta.tag_id = t.id AND ta.')})
+          OR (t.default_mode = 'user_blacklist' AND ${userBlack('tag_acl ta', 'ta.tag_id = t.id AND ta.')})
+          OR (t.default_mode = 'level_whitelist' AND ${levelWhite('tag_level_acl tl', 'tl.tag_id = t.id AND tl.')})
+          OR (t.default_mode = 'level_blacklist' AND ${levelBlack('tag_level_acl tl', 'tl.tag_id = t.id AND tl.')})
         )
       )
     )`;
-  // Content-display prefs (lists/archive/count/latest only, not direct
-  // article links): shown when untagged, or at least one tag is not hidden.
   const prefsClause = applyPrefs
     ? ` AND (
       ? IS NULL
@@ -566,33 +566,21 @@ function visibleCondition(
           WHERE p.user_id = ? AND p.tag_id = at.tag_id AND p.visible = 0))
     )`
     : '';
-  return {
-    sql: `((
+  const sql = `((
       (a.visibility = 'default' AND (
         COALESCE(${mode}, 'site') = 'site'
-        OR (${mode} = 'user_whitelist' AND ? IS NOT NULL AND EXISTS
-              (SELECT 1 FROM default_reader_acl d WHERE d.user_id = ?))
-        OR (${mode} = 'user_blacklist' AND ? IS NOT NULL AND NOT EXISTS
-              (SELECT 1 FROM default_reader_acl d WHERE d.user_id = ?))
-        OR (${mode} = 'level_whitelist' AND ? IS NOT NULL AND EXISTS
-              (SELECT 1 FROM default_reader_level_acl d WHERE d.level_id = ${levelOf}))
-        OR (${mode} = 'level_blacklist' AND ? IS NOT NULL AND NOT EXISTS
-              (SELECT 1 FROM default_reader_level_acl d WHERE d.level_id = ${levelOf}))
+        OR (${mode} = 'user_whitelist' AND ${userWhite('default_reader_acl d', 'd.')})
+        OR (${mode} = 'user_blacklist' AND ${userBlack('default_reader_acl d', 'd.')})
+        OR (${mode} = 'level_whitelist' AND ${levelWhite('default_reader_level_acl d', 'd.')})
+        OR (${mode} = 'level_blacklist' AND ${levelBlack('default_reader_level_acl d', 'd.')})
       ))
-      OR (a.visibility = 'blacklist' AND a.acl_kind = 'user' AND ? IS NOT NULL AND NOT EXISTS
-            (SELECT 1 FROM article_acl acl WHERE acl.article_id = a.id AND acl.user_id = ?))
-      OR (a.visibility = 'whitelist' AND a.acl_kind = 'user' AND ? IS NOT NULL AND EXISTS
-            (SELECT 1 FROM article_acl acl WHERE acl.article_id = a.id AND acl.user_id = ?))
-      OR (a.visibility = 'blacklist' AND a.acl_kind = 'level' AND ? IS NOT NULL AND NOT EXISTS
-            (SELECT 1 FROM article_level_acl acl WHERE acl.article_id = a.id AND acl.level_id = ${levelOf}))
-      OR (a.visibility = 'whitelist' AND a.acl_kind = 'level' AND ? IS NOT NULL AND EXISTS
-            (SELECT 1 FROM article_level_acl acl WHERE acl.article_id = a.id AND acl.level_id = ${levelOf}))
-    ) AND ${tagGate}${prefsClause})`,
-    // 16 base + 8 tag gate, plus 2 when content-display prefs apply.
-    bindings: applyPrefs
-      ? Array(26).fill(uid)
-      : Array(24).fill(uid),
-  };
+      OR (a.visibility = 'blacklist' AND a.acl_kind = 'user' AND ${userBlack('article_acl acl', 'acl.article_id = a.id AND acl.')})
+      OR (a.visibility = 'whitelist' AND a.acl_kind = 'user' AND ${userWhite('article_acl acl', 'acl.article_id = a.id AND acl.')})
+      OR (a.visibility = 'blacklist' AND a.acl_kind = 'level' AND ${levelBlack('article_level_acl acl', 'acl.article_id = a.id AND acl.')})
+      OR (a.visibility = 'whitelist' AND a.acl_kind = 'level' AND ${levelWhite('article_level_acl acl', 'acl.article_id = a.id AND acl.')})
+    ) AND ${tagGate}${prefsClause})`;
+  const placeholders = (sql.match(/\?/g) ?? []).length;
+  return { sql, bindings: Array(placeholders).fill(uid) };
 }
 
 /** Articles a signed-out visitor can read: default visibility while the
@@ -602,18 +590,14 @@ function visibleCondition(
 export async function listPublicArticles(
   env: Env
 ): Promise<Array<{ id: string; title: string; created_at: number }>> {
+  const cond = visibleCondition({ userId: null, isAdmin: false });
   return all(
     env,
-    `SELECT id, title, created_at FROM articles a
-      WHERE a.visibility = 'default'
-        AND COALESCE((SELECT value FROM system_config WHERE key = 'default_readers_mode'), 'site') = 'site'
-        AND (
-          NOT EXISTS (SELECT 1 FROM article_tags at WHERE at.article_id = a.id)
-          OR EXISTS (SELECT 1 FROM article_tags at JOIN tags t ON t.id = at.tag_id
-            WHERE at.article_id = a.id AND t.default_mode = 'site')
-        )
+    `SELECT a.id, a.title, a.created_at FROM articles a
+      WHERE ${cond.sql}
       ORDER BY a.created_at DESC
-      LIMIT 5000`
+      LIMIT 5000`,
+    ...cond.bindings
   );
 }
 
@@ -1408,17 +1392,19 @@ export async function toggleCommentLike(
 }
 
 export async function countExistingUsers(env: Env, ids: number[]): Promise<number> {
-  if (ids.length === 0) return 0;
+  const guests = ids.filter((id) => id === -1).length;
+  ids = ids.filter((id) => id !== -1);
+  if (ids.length === 0) return guests;
   const marks = ids.map(() => '?').join(', ');
   const row = await one<{ n: number }>(
     env,
     `SELECT COUNT(*) AS n FROM authorized_user WHERE id IN (${marks})`,
     ...ids
   );
-  return row?.n ?? 0;
+  return (row?.n ?? 0) + guests;
 }
 
-/** Level ids that exist; 0 (ordinary users) always counts as existing. */
+/** Level ids that exist; 0 (ordinary) and -1 (guest) always count. */
 export async function countExistingLevels(env: Env, ids: number[]): Promise<number> {
   const real = ids.filter((id) => id > 0);
   if (real.length === 0) return ids.length;

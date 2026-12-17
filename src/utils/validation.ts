@@ -194,8 +194,8 @@ export function validateLevelIds(value: unknown): number[] {
   }
   const ids = new Set<number>();
   for (const item of value) {
-    if (typeof item !== 'number' || !Number.isInteger(item) || item < 0) {
-      throw errors.unprocessable('Field "level_ids" must contain non-negative integer ids');
+    if (typeof item !== 'number' || !Number.isInteger(item) || item < -1) {
+      throw errors.unprocessable('Field "level_ids" must contain integer ids');
     }
     ids.add(item);
   }
@@ -212,8 +212,8 @@ export function validateUserIds(value: unknown): number[] {
   }
   const ids = new Set<number>();
   for (const item of value) {
-    if (typeof item !== 'number' || !Number.isInteger(item) || item < 1) {
-      throw errors.unprocessable('Field "user_ids" must contain positive integer ids');
+    if (typeof item !== 'number' || !Number.isInteger(item) || (item < 1 && item !== -1)) {
+      throw errors.unprocessable('Field "user_ids" must contain integer ids');
     }
     ids.add(item);
   }
