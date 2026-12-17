@@ -13,7 +13,7 @@ const ARCHIVE_SCAN_LIMIT = 20000;
 
 export async function createArticle(
   env: Env,
-  input: { title: string; content: string }
+  input: { title: string; content: string; tags?: string[] }
 ): Promise<{ id: string; createdAt: number; objectKey: string }> {
   const createdAt = nowSeconds();
   const objectKey = buildObjectKey(createdAt, newObjectSlug());
@@ -23,6 +23,7 @@ export async function createArticle(
   await putMarkdown(env, objectKey, input.content);
   try {
     await q.insertArticle(env, { id, title, object_key: objectKey, created_at: createdAt });
+    if (input.tags?.length) await q.attachTags(env, id, input.tags);
   } catch (error) {
     await deleteMarkdown(env, objectKey); // keep R2 and D1 consistent
     throw errors.internal(
@@ -39,7 +40,13 @@ export async function listArticles(
   limit: number
 ): Promise<{ items: ArticleMeta[]; total: number; page: number; limit: number; has_more: boolean }> {
   const total = await q.countArticles(env, viewer);
-  const items = await q.listArticleMeta(env, viewer, limit, (page - 1) * limit);
+  const rawItems = await q.listArticleMeta(env, viewer, limit, (page - 1) * limit);
+  const items = rawItems.map((item) => ({
+    ...item,
+    tags: (item as { tag_names?: string | null }).tag_names
+      ? String((item as { tag_names?: string | null }).tag_names).split('\u001f')
+      : [],
+  }));
   return { items, total, page, limit, has_more: page * limit < total };
 }
 
@@ -89,7 +96,8 @@ async function hydrate(
   if (content === null) {
     throw errors.notFound('The stored Markdown file for this article is missing');
   }
-  return { id: row.id, title: row.title, created_at: row.created_at, content };
+  const tags = await q.articleTagNames(env, row.id);
+  return { id: row.id, title: row.title, created_at: row.created_at, content, tags };
 }
 
 export async function getArchive(

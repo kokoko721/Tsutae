@@ -327,6 +327,32 @@ export async function getAvatar(ctx: RouteCtx): Promise<Response> {
   return proxyAvatar(user.avatar_url, 'private, no-cache');
 }
 
+/** GET /api/me/tags — tags open to me, with my display choices. */
+export async function getMyTags(ctx: RouteCtx): Promise<Response> {
+  const { user } = await requireAuth(ctx.env, ctx.request);
+  const tags = await q.listViewerTags(ctx.env, {
+    userId: user.id,
+    isAdmin: user.role === 'admin',
+  });
+  return json({ success: true, tags });
+}
+
+/** PATCH /api/me/tags/:id — show or hide one tag in my content display. */
+export async function patchMyTag(ctx: RouteCtx): Promise<Response> {
+  const { env, request, params } = ctx;
+  const { user } = await requireAuth(env, request);
+  const id = Number.parseInt(params.id ?? '', 10);
+  if (!Number.isInteger(id) || id <= 0 || !(await q.getTag(env, id))) {
+    throw errors.notFound('Tag not found');
+  }
+  const body = await readJsonBody(request, 4 * 1024);
+  if (typeof body.visible !== 'boolean') {
+    throw errors.unprocessable('visible must be a boolean');
+  }
+  await q.setTagPref(env, user.id, id, body.visible);
+  return json({ success: true, id, visible: body.visible });
+}
+
 export const authRoutes: Record<string, (ctx: RouteCtx) => Promise<Response>> = {
   'GET /api/bootstrap': getBootstrapRoute,
   'GET /auth/github/start': getLoginStart,
@@ -336,5 +362,7 @@ export const authRoutes: Record<string, (ctx: RouteCtx) => Promise<Response>> = 
   'GET /api/me': getMe,
   'PATCH /api/me': patchMe,
   'GET /api/me/comments': getMyComments,
+  'GET /api/me/tags': getMyTags,
+  'PATCH /api/me/tags/:id': patchMyTag,
   'GET /api/avatar': getAvatar,
 };

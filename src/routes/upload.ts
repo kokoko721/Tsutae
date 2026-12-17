@@ -45,19 +45,36 @@ function assertHttps(request: Request): void {
 }
 
 /** Only these fields are accepted; unknown keys fail loudly rather than silently. */
-const ALLOWED_FIELDS = new Set(['title', 'content']);
+const ALLOWED_FIELDS = new Set(['title', 'content', 'tags']);
 
-function validateUploadPayload(body: Record<string, unknown>): { title: string; content: string } {
+function validateUploadPayload(
+  body: Record<string, unknown>
+): { title: string; content: string; tags: string[] } {
   for (const key of Object.keys(body)) {
     if (!ALLOWED_FIELDS.has(key)) {
       throw errors.unprocessable(
-        `Unknown field "${key}". The upload body accepts only: title, content`
+        `Unknown field "${key}". The upload body accepts only: title, content, tags`
       );
+    }
+  }
+  const tags: string[] = [];
+  if (body.tags !== undefined) {
+    if (!Array.isArray(body.tags) || body.tags.length > 20) {
+      throw errors.unprocessable('tags must be an array of at most 20 tag names');
+    }
+    for (const raw of body.tags) {
+      if (typeof raw !== 'string') throw errors.unprocessable('each tag must be a string');
+      const name = raw.trim().replace(/\s+/g, ' ');
+      if (!name || [...name].length > 30 || /[\u0000-\u001f\u202a-\u202e\u2066-\u2069]/.test(name)) {
+        throw errors.unprocessable(`Invalid tag name: ${raw}`);
+      }
+      if (!tags.includes(name)) tags.push(name);
     }
   }
   return {
     title: requireString(body, 'title', { min: 1, max: TITLE_MAX_LENGTH }),
     content: requireString(body, 'content', { min: 1, max: CONTENT_MAX_LENGTH }),
+    tags,
   };
 }
 

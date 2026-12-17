@@ -6,10 +6,10 @@
  * account sees its own account row and sign-out.
  */
 
-import { api } from './api.js?v=20261218e';
-import { renderQr, copyText } from './qr.js?v=20261218e';
-import { applySiteTitle, applyTheme, fillTimezoneSelect, notify } from './ui.js?v=20261218e';
-import { LANGUAGES, applyLanguage } from './i18n.js?v=20261218e';
+import { api } from './api.js?v=20261218f';
+import { renderQr, copyText } from './qr.js?v=20261218f';
+import { applySiteTitle, applyTheme, fillTimezoneSelect, notify } from './ui.js?v=20261218f';
+import { LANGUAGES, applyLanguage } from './i18n.js?v=20261218f';
 
 const $ = (id) => document.getElementById(id);
 let stagedSecret = null;
@@ -26,6 +26,7 @@ let currentUser = null;
 let levelsCache = [];
 let currentLevel = null;
 let defaultReaders = { mode: 'site', user_ids: [], level_ids: [] };
+let readersContext = { endpoint: '/api/admin/default-readers', hint: '没有单独设置黑白名单的文章，按这里决定谁可以看' };
 let levelColor = 'blue';
 let siteTheme = 'system';
 let siteTimezone = 'Etc/GMT-8';
@@ -108,6 +109,10 @@ const LEVELS = {
   level: { panel: 'panel-level', title: '层级', back: 'levels', backLabel: '用户层级' },
   comments: { panel: 'panel-comments', title: '评论足迹', back: 'home', backLabel: '设置' },
   tempLinks: { panel: 'panel-temp-links', title: '临时链接', back: 'home', backLabel: '设置' },
+  tags: { panel: 'panel-tags', title: '标签管理', back: 'articles', backLabel: '文章管理' },
+  tagReaders: { panel: 'panel-tag-readers', title: '标签默认读者设置', back: 'readers', backLabel: '默认允许的读者' },
+  tagReader: { panel: 'panel-default-readers', title: '标签默认读者', back: 'tagReaders', backLabel: '标签默认读者设置' },
+  contentDisplay: { panel: 'panel-content-display', title: '内容显示', back: 'home', backLabel: '设置' },
 };
 
 function showLevel(name) {
@@ -126,7 +131,7 @@ function showLevel(name) {
 
 // ------------------------------------------------------- article levels
 const MODE_LABELS = {
-  site: '跟随站点设置',
+  site: '不限制',
   default: '跟随默认允许的读者',
   user_whitelist: '用户白名单',
   user_blacklist: '用户黑名单',
@@ -323,7 +328,7 @@ async function saveArticleAccess(mode, lists = {}) {
 
 // ------------------------------------------------- default allowed readers
 async function loadDefaultReaders() {
-  const res = await api.get('/api/admin/default-readers');
+  const res = await api.get(readersContext.endpoint);
   defaultReaders = { mode: res.mode, user_ids: res.user_ids ?? [], level_ids: res.level_ids ?? [] };
   paintDefaultReadersValue();
   return defaultReaders;
@@ -339,7 +344,7 @@ function paintDefaultReaders() {
     btn.classList.toggle('selected', btn.dataset.mode === defaultReaders.mode);
   }
   $('default-readers-hint').textContent =
-    '没有单独设置黑白名单的文章，按这里决定谁可以看' + MODE_HINTS[defaultReaders.mode];
+    readersContext.hint + MODE_HINTS[defaultReaders.mode];
   const list = $('default-readers-list');
   const showList = defaultReaders.mode !== 'site';
   const kind = defaultReaders.mode.startsWith('level_') ? 'level' : 'user';
@@ -357,7 +362,7 @@ function paintDefaultReaders() {
 
 async function saveDefaultReaders(mode, lists = {}) {
   try {
-    const res = await api.patch('/api/admin/default-readers', {
+    const res = await api.patch(readersContext.endpoint, {
       mode,
       user_ids: lists.user_ids ?? defaultReaders.user_ids,
       level_ids: lists.level_ids ?? defaultReaders.level_ids,
@@ -859,6 +864,132 @@ export function bindSettingsEvents({ onSaved, onSignedOut }) {
       notify(error.message, 'error');
     }
   });
+  // Content display: which tags show for me
+  $('row-content-display')?.addEventListener('click', async () => {
+    showLevel('contentDisplay');
+    try {
+      const res = await api.get('/api/me/tags');
+      const list = $('content-display-list');
+      list.replaceChildren();
+      for (const tag of res.tags ?? []) {
+        const row = el('div', 'setting-row');
+        row.append(el('label', null, tag.name));
+        const sw = el('button', 'switch');
+        sw.type = 'button';
+        sw.setAttribute('role', 'switch');
+        sw.setAttribute('aria-checked', String(tag.visible));
+        sw.setAttribute('aria-label', tag.name);
+        sw.append(el('span', 'switch-thumb'));
+        sw.addEventListener('click', async () => {
+          const next = sw.getAttribute('aria-checked') !== 'true';
+          sw.setAttribute('aria-checked', String(next));
+          try {
+            await api.patch(`/api/me/tags/${tag.id}`, { visible: next });
+            savedCallback?.({ articles_changed: true });
+          } catch (error) {
+            sw.setAttribute('aria-checked', String(!next));
+            notify(error.message, 'error');
+          }
+        });
+        row.append(sw);
+        list.append(row);
+      }
+      $('content-display-empty').hidden = list.children.length > 0;
+      list.hidden = list.children.length === 0;
+    } catch (error) {
+      notify(error.message, 'error');
+    }
+  });
+
+  // Tag management: rename / delete
+  async function loadTagManagement() {
+    const res = await api.get('/api/admin/tags');
+    const list = $('tag-list');
+    list.replaceChildren();
+    for (const tag of res.tags ?? []) {
+      const row = el('div', 'nav-row share-link-row');
+      const main = el('span', 'comment-history-main');
+      main.append(el('span', 'comment-history-content', tag.name));
+      main.append(el('span', 'comment-history-meta', `${tag.article_count} 篇文章`));
+      const rename = el('button', 'text-btn', '修改');
+      rename.type = 'button';
+      rename.addEventListener('click', async () => {
+        const name = window.prompt('标签名称', tag.name);
+        if (!name || name.trim() === tag.name) return;
+        try {
+          await api.patch(`/api/admin/tags/${tag.id}`, { name: name.trim() });
+          notify('已保存', 'ok');
+          savedCallback?.({ articles_changed: true });
+          loadTagManagement();
+        } catch (error) {
+          notify(error.message, 'error');
+        }
+      });
+      const del = el('button', 'text-btn danger-text', '删除');
+      del.type = 'button';
+      del.addEventListener('click', async () => {
+        if (!window.confirm(`删除标签「${tag.name}」？文章本身不会被删除`)) return;
+        try {
+          await api.delete(`/api/admin/tags/${tag.id}`);
+          notify('标签已删除', 'ok');
+          savedCallback?.({ articles_changed: true });
+          loadTagManagement();
+        } catch (error) {
+          notify(error.message, 'error');
+        }
+      });
+      row.append(main, rename, del);
+      list.append(row);
+    }
+    $('tag-list-empty').hidden = list.children.length > 0;
+    list.hidden = list.children.length === 0;
+  }
+  $('row-tag-management')?.addEventListener('click', async () => {
+    showLevel('tags');
+    try { await loadTagManagement(); } catch (error) { notify(error.message, 'error'); }
+  });
+
+  // Tag default readers: one entry per tag plus the new-tag template
+  async function openReaders(endpoint, hint) {
+    readersContext = { endpoint, hint };
+    showLevel('tagReader');
+    await Promise.all([
+      loadDefaultReaders(),
+      api.get('/api/admin/users?limit=200').then((res) => { usersCache = res.users ?? []; }),
+      loadLevels().catch(() => {}),
+    ]);
+    paintDefaultReaders();
+  }
+  $('row-tag-readers')?.addEventListener('click', async () => {
+    showLevel('tagReaders');
+    try {
+      const res = await api.get('/api/admin/tags');
+      const list = $('tag-readers-list');
+      list.replaceChildren();
+      const newRow = el('button', 'nav-row');
+      newRow.type = 'button';
+      newRow.append(el('span', null, '新标签创建后默认允许的读者'));
+      newRow.insertAdjacentHTML('beforeend', CHEVRON_SVG);
+      newRow.addEventListener('click', () =>
+        openReaders('/api/admin/new-tag-readers', '新标签创建时按这里决定谁可以看').catch((e) => notify(e.message, 'error')));
+      list.append(newRow);
+      for (const tag of res.tags ?? []) {
+        const row = el('button', 'nav-row');
+        row.type = 'button';
+        const label = el('span', 'nav-row-label', tag.name);
+        const value = el('span', 'nav-row-value', MODE_LABELS[tag.default_mode] ?? '');
+        row.append(label, value);
+        row.insertAdjacentHTML('beforeend', CHEVRON_SVG);
+        row.addEventListener('click', () =>
+          openReaders(`/api/admin/tags/${tag.id}/readers`, `带「${tag.name}」标签的文章，按这里决定谁可以看`).catch((e) => notify(e.message, 'error')));
+        list.append(row);
+      }
+      $('tag-readers-empty').hidden = (res.tags ?? []).length > 0;
+    } catch (error) {
+      notify(error.message, 'error');
+    }
+  });
+
   $('row-comment-history')?.addEventListener('click', async () => {
     showLevel('comments');
     try {
@@ -917,6 +1048,7 @@ export function bindSettingsEvents({ onSaved, onSignedOut }) {
     });
   }
   $('row-default-readers')?.addEventListener('click', async () => {
+    readersContext = { endpoint: '/api/admin/default-readers', hint: '没有单独设置黑白名单的文章，按这里决定谁可以看' };
     showLevel('readers');
     try {
       await Promise.all([

@@ -513,8 +513,20 @@ export interface Viewer {
  * The black/white-list rule as one SQL condition, shared by every read so
  * lists, the archive, counts and single articles can never disagree.
  */
-function visibleCondition(viewer: Viewer): { sql: string; bindings: unknown[] } {
-  if (viewer.isAdmin) return { sql: '1 = 1', bindings: [] };
+function visibleCondition(
+  viewer: Viewer,
+  applyPrefs = false
+): { sql: string; bindings: unknown[] } {
+  if (viewer.isAdmin) {
+    if (!applyPrefs || viewer.userId === null) return { sql: '1 = 1', bindings: [] };
+    return {
+      sql: `(NOT EXISTS (SELECT 1 FROM article_tags at WHERE at.article_id = a.id)
+        OR EXISTS (SELECT 1 FROM article_tags at WHERE at.article_id = a.id
+          AND NOT EXISTS (SELECT 1 FROM user_tag_prefs p
+            WHERE p.user_id = ? AND p.tag_id = at.tag_id AND p.visible = 0)))`,
+      bindings: [viewer.userId],
+    };
+  }
   const uid = viewer.userId;
   // The viewer's level id (0 = ordinary user), resolved in SQL so every
   // caller stays in agreement. Guests (uid NULL) match no list at all:
@@ -543,7 +555,9 @@ function visibleCondition(viewer: Viewer): { sql: string; bindings: unknown[] } 
       OR (a.visibility = 'whitelist' AND a.acl_kind = 'level' AND ? IS NOT NULL AND EXISTS
             (SELECT 1 FROM article_level_acl acl WHERE acl.article_id = a.id AND acl.level_id = ${levelOf}))
     )`,
-    bindings: [uid, uid, uid, uid, uid, uid, uid, uid, uid, uid, uid, uid, uid, uid, uid, uid],
+    bindings: applyPrefs
+      ? Array(26).fill(uid)
+      : Array(24).fill(uid),
   };
 }
 
@@ -591,10 +605,12 @@ export async function listArticleMeta(
   limit: number,
   offset: number
 ): Promise<ArticleMeta[]> {
-  const cond = visibleCondition(viewer);
+  const cond = visibleCondition(viewer, true);
   return all<ArticleMeta>(
     env,
-    `SELECT a.id, a.title, a.created_at FROM articles a WHERE ${cond.sql}
+    `SELECT a.id, a.title, a.created_at,
+            (SELECT GROUP_CONCAT(t.name, '\u001f') FROM article_tags at JOIN tags t ON t.id = at.tag_id WHERE at.article_id = a.id) AS tag_names
+       FROM articles a WHERE ${cond.sql}
       ORDER BY a.created_at DESC, a.id DESC LIMIT ? OFFSET ?`,
     ...cond.bindings,
     limit,
@@ -607,7 +623,7 @@ export async function countArticles(env: Env, viewer?: Viewer): Promise<number> 
     const row = await one<{ n: number }>(env, 'SELECT COUNT(*) AS n FROM articles');
     return row?.n ?? 0;
   }
-  const cond = visibleCondition(viewer);
+  const cond = visibleCondition(viewer, true);
   const row = await one<{ n: number }>(
     env,
     `SELECT COUNT(*) AS n FROM articles a WHERE ${cond.sql}`,
@@ -620,7 +636,7 @@ export async function latestArticleRecord(
   env: Env,
   viewer: Viewer
 ): Promise<ArticleRecord | null> {
-  const cond = visibleCondition(viewer);
+  const cond = visibleCondition(viewer, true);
   return one<ArticleRecord>(
     env,
     `SELECT ${ARTICLE_COLUMNS} FROM articles a WHERE ${cond.sql}
@@ -635,13 +651,218 @@ export async function articleIndex(
   viewer: Viewer,
   limit: number
 ): Promise<ArticleMeta[]> {
-  const cond = visibleCondition(viewer);
+  const cond = visibleCondition(viewer, true);
   return all<ArticleMeta>(
     env,
-    `SELECT a.id, a.title, a.created_at FROM articles a WHERE ${cond.sql}
+    `SELECT a.id, a.title, a.created_at,
+            (SELECT GROUP_CONCAT(t.name, '\u001f') FROM article_tags at JOIN tags t ON t.id = at.tag_id WHERE at.article_id = a.id) AS tag_names
+       FROM articles a WHERE ${cond.sql}
       ORDER BY a.created_at DESC, a.id DESC LIMIT ?`,
     ...cond.bindings,
     limit
+  );
+}
+
+// --- tags -----------------------------------------------------------------
+
+export interface TagRow {
+  id: number;
+  name: string;
+  default_mode: string;
+  created_at: number;
+  article_count: number;
+}
+
+export async function listTags(env: Env): Promise<TagRow[]> {
+  return all<TagRow>(
+    env,
+    `SELECT t.id, t.name, t.default_mode, t.created_at,
+            (SELECT COUNT(*) FROM article_tags at WHERE at.tag_id = t.id) AS article_count
+       FROM tags t ORDER BY t.name`
+  );
+}
+
+export async function getTag(env: Env, id: number): Promise<TagRow | null> {
+  return one<TagRow>(
+    env,
+    `SELECT t.id, t.name, t.default_mode, t.created_at,
+            (SELECT COUNT(*) FROM article_tags at WHERE at.tag_id = t.id) AS article_count
+       FROM tags t WHERE t.id = ?`,
+    id
+  );
+}
+
+/** Find or create a tag; a new tag inherits the new-tag default readers. */
+export async function ensureTag(env: Env, name: string): Promise<number> {
+  const existing = await one<{ id: number }>(env, 'SELECT id FROM tags WHERE name = ?', name);
+  if (existing) return existing.id;
+  const mode =
+    (await configGet(env, 'new_tag_default_mode')) ?? 'site';
+  await run(
+    env,
+    'INSERT INTO tags (name, default_mode, created_at) VALUES (?, ?, ?)',
+    name,
+    mode,
+    nowSeconds()
+  );
+  const created = await one<{ id: number }>(env, 'SELECT id FROM tags WHERE name = ?', name);
+  const id = created!.id;
+  await run(env, 'INSERT INTO tag_acl (tag_id, user_id) SELECT ?, user_id FROM new_tag_acl', id);
+  await run(
+    env,
+    'INSERT INTO tag_level_acl (tag_id, level_id) SELECT ?, level_id FROM new_tag_level_acl',
+    id
+  );
+  return id;
+}
+
+export async function attachTags(env: Env, articleId: string, names: string[]): Promise<void> {
+  for (const name of names) {
+    const tagId = await ensureTag(env, name);
+    await run(
+      env,
+      'INSERT OR IGNORE INTO article_tags (article_id, tag_id) VALUES (?, ?)',
+      articleId,
+      tagId
+    );
+  }
+}
+
+export async function articleTagNames(env: Env, articleId: string): Promise<string[]> {
+  const rows = await all<{ name: string }>(
+    env,
+    `SELECT t.name FROM article_tags at JOIN tags t ON t.id = at.tag_id
+      WHERE at.article_id = ? ORDER BY t.name`,
+    articleId
+  );
+  return rows.map((r) => r.name);
+}
+
+export async function renameTag(env: Env, id: number, name: string): Promise<void> {
+  await run(env, 'UPDATE tags SET name = ? WHERE id = ?', name, id);
+}
+
+export async function deleteTag(env: Env, id: number): Promise<void> {
+  await run(env, 'DELETE FROM article_tags WHERE tag_id = ?', id);
+  await run(env, 'DELETE FROM tag_acl WHERE tag_id = ?', id);
+  await run(env, 'DELETE FROM tag_level_acl WHERE tag_id = ?', id);
+  await run(env, 'DELETE FROM user_tag_prefs WHERE tag_id = ?', id);
+  await run(env, 'DELETE FROM tags WHERE id = ?', id);
+}
+
+export async function getTagReaders(
+  env: Env,
+  tagId: number
+): Promise<{ mode: string; user_ids: number[]; level_ids: number[] }> {
+  const tag = await getTag(env, tagId);
+  const users = await all<{ user_id: number }>(
+    env, 'SELECT user_id FROM tag_acl WHERE tag_id = ?', tagId);
+  const levels = await all<{ level_id: number }>(
+    env, 'SELECT level_id FROM tag_level_acl WHERE tag_id = ?', tagId);
+  return {
+    mode: tag?.default_mode ?? 'site',
+    user_ids: users.map((r) => r.user_id),
+    level_ids: levels.map((r) => r.level_id),
+  };
+}
+
+export async function setTagReaders(
+  env: Env,
+  tagId: number,
+  mode: string,
+  userIds: number[],
+  levelIds: number[]
+): Promise<void> {
+  await run(env, 'UPDATE tags SET default_mode = ? WHERE id = ?', mode, tagId);
+  await run(env, 'DELETE FROM tag_acl WHERE tag_id = ?', tagId);
+  await run(env, 'DELETE FROM tag_level_acl WHERE tag_id = ?', tagId);
+  for (const uid of userIds) {
+    await run(env, 'INSERT OR IGNORE INTO tag_acl (tag_id, user_id) VALUES (?, ?)', tagId, uid);
+  }
+  for (const lid of levelIds) {
+    await run(env, 'INSERT OR IGNORE INTO tag_level_acl (tag_id, level_id) VALUES (?, ?)', tagId, lid);
+  }
+}
+
+export async function getNewTagReaders(
+  env: Env
+): Promise<{ mode: string; user_ids: number[]; level_ids: number[] }> {
+  const mode = (await configGet(env, 'new_tag_default_mode')) ?? 'site';
+  const users = await all<{ user_id: number }>(env, 'SELECT user_id FROM new_tag_acl');
+  const levels = await all<{ level_id: number }>(env, 'SELECT level_id FROM new_tag_level_acl');
+  return { mode, user_ids: users.map((r) => r.user_id), level_ids: levels.map((r) => r.level_id) };
+}
+
+export async function setNewTagReaders(
+  env: Env,
+  mode: string,
+  userIds: number[],
+  levelIds: number[]
+): Promise<void> {
+  await configSet(env, 'new_tag_default_mode', mode);
+  await run(env, 'DELETE FROM new_tag_acl');
+  await run(env, 'DELETE FROM new_tag_level_acl');
+  for (const uid of userIds) {
+    await run(env, 'INSERT OR IGNORE INTO new_tag_acl (user_id) VALUES (?)', uid);
+  }
+  for (const lid of levelIds) {
+    await run(env, 'INSERT OR IGNORE INTO new_tag_level_acl (level_id) VALUES (?)', lid);
+  }
+}
+
+/** Tags open to this viewer, with their own display choice. */
+export async function listViewerTags(
+  env: Env,
+  viewer: Viewer
+): Promise<Array<{ id: number; name: string; visible: boolean }>> {
+  const rows = await listTags(env);
+  if (viewer.isAdmin) {
+    const prefs = viewer.userId
+      ? await all<{ tag_id: number; visible: number }>(
+          env, 'SELECT tag_id, visible FROM user_tag_prefs WHERE user_id = ?', viewer.userId)
+      : [];
+    const map = new Map(prefs.map((p) => [p.tag_id, p.visible === 1]));
+    return rows.map((t) => ({ id: t.id, name: t.name, visible: map.get(t.id) ?? true }));
+  }
+  const uid = viewer.userId;
+  const levelRow = uid
+    ? await one<{ level_id: number | null }>(
+        env, 'SELECT level_id FROM authorized_user WHERE id = ?', uid)
+    : null;
+  const levelId = levelRow?.level_id ?? 0;
+  const prefs = uid
+    ? await all<{ tag_id: number; visible: number }>(
+        env, 'SELECT tag_id, visible FROM user_tag_prefs WHERE user_id = ?', uid)
+    : [];
+  const prefMap = new Map(prefs.map((p) => [p.tag_id, p.visible === 1]));
+  const out: Array<{ id: number; name: string; visible: boolean }> = [];
+  for (const tag of rows) {
+    let open = tag.default_mode === 'site';
+    if (!open && uid !== null) {
+      const readers = await getTagReaders(env, tag.id);
+      if (tag.default_mode === 'user_whitelist') open = readers.user_ids.includes(uid);
+      else if (tag.default_mode === 'user_blacklist') open = !readers.user_ids.includes(uid);
+      else if (tag.default_mode === 'level_whitelist') open = readers.level_ids.includes(levelId);
+      else if (tag.default_mode === 'level_blacklist') open = !readers.level_ids.includes(levelId);
+    }
+    if (open) out.push({ id: tag.id, name: tag.name, visible: prefMap.get(tag.id) ?? true });
+  }
+  return out;
+}
+
+export async function setTagPref(
+  env: Env,
+  userId: number,
+  tagId: number,
+  visible: boolean
+): Promise<void> {
+  await run(
+    env,
+    `INSERT INTO user_tag_prefs (user_id, tag_id, visible) VALUES (?, ?, ?)
+     ON CONFLICT(user_id, tag_id) DO UPDATE SET visible = excluded.visible`,
+    userId,
+    tagId,
+    visible ? 1 : 0
   );
 }
 

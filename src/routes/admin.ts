@@ -378,6 +378,104 @@ export async function deleteAdminShareLink(ctx: AdminRouteCtx): Promise<Response
   return json({ success: true, deleted: hash });
 }
 
+// ---------------------------------------------------------------------------
+// Tags
+// ---------------------------------------------------------------------------
+
+function parseTagId(raw: string | undefined): number {
+  const id = Number.parseInt(raw ?? '', 10);
+  if (!Number.isInteger(id) || id <= 0) throw errors.notFound('Tag not found');
+  return id;
+}
+
+async function validateReadersBody(
+  env: Env,
+  body: Record<string, unknown>
+): Promise<{ mode: string; userIds: number[]; levelIds: number[] }> {
+  const mode = validateDefaultReadersMode(body.mode);
+  let userIds = validateUserIds(body.user_ids ?? []);
+  let levelIds = validateLevelIds(body.level_ids ?? []);
+  if (mode === 'site') {
+    userIds = [];
+    levelIds = [];
+  } else if (mode.startsWith('user_')) {
+    levelIds = [];
+    if ((await q.countExistingUsers(env, userIds)) !== userIds.length) {
+      throw errors.unprocessable('user_ids contains an account that does not exist');
+    }
+  } else {
+    userIds = [];
+    if ((await q.countExistingLevels(env, levelIds)) !== levelIds.length) {
+      throw errors.unprocessable('level_ids contains a level that does not exist');
+    }
+  }
+  return { mode, userIds, levelIds };
+}
+
+export async function getAdminTags(ctx: AdminRouteCtx): Promise<Response> {
+  await requireAdmin(ctx.env, ctx.request);
+  return json({ success: true, tags: await q.listTags(ctx.env) });
+}
+
+export async function patchAdminTag(ctx: AdminRouteCtx): Promise<Response> {
+  const { env, request, params } = ctx;
+  await requireAdmin(env, request);
+  const id = parseTagId(params.id);
+  if (!(await q.getTag(env, id))) throw errors.notFound('Tag not found');
+  const body = await readJsonBody(request, 4 * 1024);
+  const name = typeof body.name === 'string' ? body.name.trim().replace(/\s+/g, ' ') : '';
+  if (!name || [...name].length > 30) throw errors.unprocessable('Invalid tag name');
+  try {
+    await q.renameTag(env, id, name);
+  } catch {
+    throw errors.conflict('已有同名标签');
+  }
+  return json({ success: true, tag: await q.getTag(env, id) });
+}
+
+export async function deleteAdminTag(ctx: AdminRouteCtx): Promise<Response> {
+  const { env, request, params } = ctx;
+  await requireAdmin(env, request);
+  const id = parseTagId(params.id);
+  if (!(await q.getTag(env, id))) throw errors.notFound('Tag not found');
+  await q.deleteTag(env, id);
+  return json({ success: true, deleted: id });
+}
+
+export async function getAdminTagReaders(ctx: AdminRouteCtx): Promise<Response> {
+  const { env, request, params } = ctx;
+  await requireAdmin(env, request);
+  const id = parseTagId(params.id);
+  const tag = await q.getTag(env, id);
+  if (!tag) throw errors.notFound('Tag not found');
+  return json({ success: true, tag, ...(await q.getTagReaders(env, id)) });
+}
+
+export async function patchAdminTagReaders(ctx: AdminRouteCtx): Promise<Response> {
+  const { env, request, params } = ctx;
+  await requireAdmin(env, request);
+  const id = parseTagId(params.id);
+  if (!(await q.getTag(env, id))) throw errors.notFound('Tag not found');
+  const body = await readJsonBody(request, 16 * 1024);
+  const { mode, userIds, levelIds } = await validateReadersBody(env, body);
+  await q.setTagReaders(env, id, mode, userIds, levelIds);
+  return json({ success: true, mode, user_ids: userIds, level_ids: levelIds });
+}
+
+export async function getAdminNewTagReaders(ctx: AdminRouteCtx): Promise<Response> {
+  await requireAdmin(ctx.env, ctx.request);
+  return json({ success: true, ...(await q.getNewTagReaders(ctx.env)) });
+}
+
+export async function patchAdminNewTagReaders(ctx: AdminRouteCtx): Promise<Response> {
+  const { env, request } = ctx;
+  await requireAdmin(env, request);
+  const body = await readJsonBody(request, 16 * 1024);
+  const { mode, userIds, levelIds } = await validateReadersBody(env, body);
+  await q.setNewTagReaders(env, mode, userIds, levelIds);
+  return json({ success: true, mode, user_ids: userIds, level_ids: levelIds });
+}
+
 export const adminRoutes: Record<string, (ctx: AdminRouteCtx) => Promise<Response>> = {
   'GET /api/admin/articles': getAdminArticles,
   'GET /api/admin/articles/:id': getAdminArticle,
@@ -394,6 +492,13 @@ export const adminRoutes: Record<string, (ctx: AdminRouteCtx) => Promise<Respons
   'PATCH /api/admin/levels/:id': patchAdminLevel,
   'DELETE /api/admin/levels/:id': deleteAdminLevel,
   'PATCH /api/admin/users/:id/level': patchAdminUserLevel,
+  'GET /api/admin/tags': getAdminTags,
+  'PATCH /api/admin/tags/:id': patchAdminTag,
+  'DELETE /api/admin/tags/:id': deleteAdminTag,
+  'GET /api/admin/tags/:id/readers': getAdminTagReaders,
+  'PATCH /api/admin/tags/:id/readers': patchAdminTagReaders,
+  'GET /api/admin/new-tag-readers': getAdminNewTagReaders,
+  'PATCH /api/admin/new-tag-readers': patchAdminNewTagReaders,
   'GET /api/admin/share-links': getAdminShareLinks,
   'DELETE /api/admin/share-links/:hash': deleteAdminShareLink,
 };

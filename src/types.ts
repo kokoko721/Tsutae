@@ -105,6 +105,7 @@ export interface ArticleMeta {
   id: string;
   title: string;
   created_at: number;
+  tags?: string[];
 }
 
 export interface ArticleWithContent extends ArticleMeta {

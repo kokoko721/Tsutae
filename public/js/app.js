@@ -6,12 +6,12 @@
  * that navigation. No categories, no tags, no multi-level sections.
  */
 
-import { api } from './api.js?v=20261218e';
-import { renderMarkdown } from './markdown.js?v=20261218e';
-import { createNavigation } from './navigation.js?v=20261218e';
-import { applySiteTitle, applyTheme, fatal, notify, show, timezoneLabel } from './ui.js?v=20261218e';
-import { bindSettingsEvents, closeSettings, openSettings } from './settings.js?v=20261218e';
-import { BANNER_TEXT, LANGUAGES, applyLanguage, browserLanguage } from './i18n.js?v=20261218e';
+import { api } from './api.js?v=20261218f';
+import { renderMarkdown } from './markdown.js?v=20261218f';
+import { createNavigation } from './navigation.js?v=20261218f';
+import { applySiteTitle, applyTheme, fatal, notify, show, timezoneLabel } from './ui.js?v=20261218f';
+import { bindSettingsEvents, closeSettings, openSettings } from './settings.js?v=20261218f';
+import { BANNER_TEXT, LANGUAGES, applyLanguage, browserLanguage } from './i18n.js?v=20261218f';
 
 const $ = (id) => document.getElementById(id);
 
@@ -86,6 +86,17 @@ function paint(article) {
   time.textContent = formatWhen(article.created_at);
   time.dateTime = new Date(article.created_at * 1000).toISOString();
   $('article-tz').textContent = timezoneLabel(state.timezone);
+  const tagsBox = $('article-tags');
+  if (tagsBox) {
+    tagsBox.replaceChildren();
+    for (const name of article.tags ?? []) {
+      const chip = document.createElement('span');
+      chip.className = 'tag-chip';
+      chip.textContent = name;
+      tagsBox.append(chip);
+    }
+    tagsBox.hidden = !(article.tags?.length);
+  }
   // Articles often repeat the title as a leading H1 in the Markdown; the
   // page already shows the title, so drop an identical one.
   const body = String(article.content ?? '').replace(
@@ -1107,7 +1118,7 @@ async function boot() {
   // 1. site not initialized yet -> wizard (backend decides, not the browser)
   if (!bootstrap.initialized) {
     show('setup');
-    const { initSetup } = await import('./setup.js?v=20261218e');
+    const { initSetup } = await import('./setup.js?v=20261218f');
     const wizard = initSetup({ onDone: () => boot() });
     try {
       await wizard.refresh();
