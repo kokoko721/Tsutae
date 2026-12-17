@@ -1275,7 +1275,7 @@ html[data-resolved-theme="dark"] .toast, html[data-theme="dark"] .toast { backgr
 #interaction-bar {
   display: flex;
   align-items: center;
-  gap: 28px;
+  gap: 0;
   margin-top: 56px;
   padding-top: 20px;
   border-top: 1px solid var(--hairline);
@@ -1290,6 +1290,7 @@ html[data-resolved-theme="dark"] .toast, html[data-theme="dark"] .toast { backgr
   line-height: 1.4;
   font-variant-numeric: tabular-nums;
   padding: 6px 2px;
+  width: 72px;
   display: inline-flex;
   align-items: center;
   gap: 7px;
