@@ -23,7 +23,7 @@ export async function createArticle(
   await putMarkdown(env, objectKey, input.content);
   try {
     await q.insertArticle(env, { id, title, object_key: objectKey, created_at: createdAt });
-    if (input.tags?.length) await q.attachTags(env, id, input.tags);
+    await q.attachTags(env, id, input.tags ?? []);
   } catch (error) {
     await deleteMarkdown(env, objectKey); // keep R2 and D1 consistent
     throw errors.internal(

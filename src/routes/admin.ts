@@ -93,6 +93,7 @@ export async function getAdminArticle(ctx: AdminRouteCtx): Promise<Response> {
       visibility: article.visibility,
       acl_kind: article.acl_kind,
       comments_enabled: article.comments_enabled === 1,
+      tags: await q.articleTagNames(env, article.id),
       like_count: await q.countLikes(env, id),
       comment_count: await q.countComments(env, id),
       user_ids: await q.getArticleAclUserIds(env, id),
@@ -150,6 +151,12 @@ export async function patchAdminArticle(ctx: AdminRouteCtx): Promise<Response> {
   if (body.comments_enabled !== undefined) {
     await q.setArticleCommentsEnabled(env, id, commentsEnabled);
   }
+  if (body.tag_ids !== undefined) {
+    if (!Array.isArray(body.tag_ids) || body.tag_ids.some((v) => !Number.isInteger(v))) {
+      throw errors.unprocessable('tag_ids must be an array of integers');
+    }
+    await q.setArticleTags(env, id, body.tag_ids as number[]);
+  }
   return json({
     success: true,
     article: {
@@ -159,6 +166,7 @@ export async function patchAdminArticle(ctx: AdminRouteCtx): Promise<Response> {
       user_ids: userIds,
       level_ids: levelIds,
       comments_enabled: commentsEnabled,
+      tags: await q.articleTagNames(env, id),
     },
   });
 }
@@ -417,11 +425,25 @@ export async function getAdminTags(ctx: AdminRouteCtx): Promise<Response> {
   return json({ success: true, tags: await q.listTags(ctx.env) });
 }
 
+export async function postAdminTag(ctx: AdminRouteCtx): Promise<Response> {
+  const { env, request } = ctx;
+  await requireAdmin(env, request);
+  const body = await readJsonBody(request, 4 * 1024);
+  const name = typeof body.name === 'string' ? body.name.trim().replace(/\s+/g, ' ') : '';
+  if (!name || [...name].length > 30) throw errors.unprocessable('Invalid tag name');
+  const existing = (await q.listTags(env)).find((t) => t.name === name);
+  if (existing) throw errors.conflict('已有同名标签');
+  const id = await q.ensureTag(env, name);
+  return json({ success: true, tag: await q.getTag(env, id) });
+}
+
 export async function patchAdminTag(ctx: AdminRouteCtx): Promise<Response> {
   const { env, request, params } = ctx;
   await requireAdmin(env, request);
   const id = parseTagId(params.id);
-  if (!(await q.getTag(env, id))) throw errors.notFound('Tag not found');
+  const tag = await q.getTag(env, id);
+  if (!tag) throw errors.notFound('Tag not found');
+  if (tag.name === q.UNCATEGORIZED) throw errors.unprocessable('未分类不能修改');
   const body = await readJsonBody(request, 4 * 1024);
   const name = typeof body.name === 'string' ? body.name.trim().replace(/\s+/g, ' ') : '';
   if (!name || [...name].length > 30) throw errors.unprocessable('Invalid tag name');
@@ -437,7 +459,9 @@ export async function deleteAdminTag(ctx: AdminRouteCtx): Promise<Response> {
   const { env, request, params } = ctx;
   await requireAdmin(env, request);
   const id = parseTagId(params.id);
-  if (!(await q.getTag(env, id))) throw errors.notFound('Tag not found');
+  const tag = await q.getTag(env, id);
+  if (!tag) throw errors.notFound('Tag not found');
+  if (tag.name === q.UNCATEGORIZED) throw errors.unprocessable('未分类不能删除');
   await q.deleteTag(env, id);
   return json({ success: true, deleted: id });
 }
@@ -493,6 +517,7 @@ export const adminRoutes: Record<string, (ctx: AdminRouteCtx) => Promise<Respons
   'DELETE /api/admin/levels/:id': deleteAdminLevel,
   'PATCH /api/admin/users/:id/level': patchAdminUserLevel,
   'GET /api/admin/tags': getAdminTags,
+  'POST /api/admin/tags': postAdminTag,
   'PATCH /api/admin/tags/:id': patchAdminTag,
   'DELETE /api/admin/tags/:id': deleteAdminTag,
   'GET /api/admin/tags/:id/readers': getAdminTagReaders,

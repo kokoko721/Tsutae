@@ -8,12 +8,12 @@
 <meta name="theme-color" media="(prefers-color-scheme: light)" content="#ffffff">
 <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#000000">
 <title>Tsutae</title>
-<link rel="icon" href="/favicon.ico?v=20261218f" sizes="any">
-<link rel="icon" href="/assets/favicon.png?v=20261218f" type="image/png" sizes="512x512">
-<link rel="apple-touch-icon" href="/assets/favicon.png?v=20261218f">
-<link rel="stylesheet" href="/vendor/hljs-github.css?v=20261218f" id="hljs-light">
-<link rel="stylesheet" href="/vendor/hljs-github-dark.css?v=20261218f" id="hljs-dark" disabled>
-<link rel="stylesheet" href="/css/style.css?v=20261218f">
+<link rel="icon" href="/favicon.ico?v=20261218g" sizes="any">
+<link rel="icon" href="/assets/favicon.png?v=20261218g" type="image/png" sizes="512x512">
+<link rel="apple-touch-icon" href="/assets/favicon.png?v=20261218g">
+<link rel="stylesheet" href="/vendor/hljs-github.css?v=20261218g" id="hljs-light">
+<link rel="stylesheet" href="/vendor/hljs-github-dark.css?v=20261218g" id="hljs-dark" disabled>
+<link rel="stylesheet" href="/css/style.css?v=20261218g">
 </head>
 <body>
 <div id="language-banner" hidden data-i18n-skip>
@@ -405,6 +405,8 @@
         <input id="acl-user-search" type="search" placeholder="搜索 ID、用户名或昵称" autocomplete="off">
       </div>
       <section class="setting-block rows list-block" id="acl-user-list" hidden></section>
+      <h2 class="panel-heading">标签</h2>
+      <section class="setting-block rows list-block" id="article-tag-list"></section>
       <h2 class="panel-heading">评论区</h2>
       <section class="setting-block rows">
         <div class="setting-row">
@@ -448,18 +450,18 @@
 
      <div class="settings-panel" id="panel-tags" hidden>
       <section class="setting-block rows list-block" id="tag-list"></section>
-      <p class="panel-empty" id="tag-list-empty" hidden>还没有标签</p>
+      <p class="panel-empty" id="tag-list-empty" class="panel-empty centered" hidden>还没有标签</p>
      </div>
 
      <div class="settings-panel" id="panel-tag-readers" hidden>
       <section class="setting-block rows list-block" id="tag-readers-list"></section>
-      <p class="panel-empty" id="tag-readers-empty" hidden>还没有标签</p>
+      <p class="panel-empty centered" id="tag-readers-empty" hidden>还没有标签</p>
      </div>
 
      <div class="settings-panel" id="panel-content-display" hidden>
-      <p class="panel-hint">选择要显示哪些标签的内容，只对你自己有效</p>
+      <p class="panel-hint" id="content-display-hint">选择要显示哪些标签的内容，只对你自己有效</p>
       <section class="setting-block rows list-block" id="content-display-list"></section>
-      <p class="panel-empty" id="content-display-empty" hidden>还没有对你开放的标签</p>
+      <p class="panel-empty centered" id="content-display-empty" hidden>还没有对你开放的标签</p>
      </div>
 
      <!-- user management -->
@@ -589,10 +591,10 @@
 </div>
 
 <!-- vendored browser libraries (all served from this origin, no CDN) -->
-<script src="/vendor/marked.min.js?v=20261218f"></script>
-<script src="/vendor/purify.min.js?v=20261218f"></script>
-<script src="/vendor/highlight.min.js?v=20261218f"></script>
-<script src="/vendor/qrcode-generator.js?v=20261218f"></script>
-<script type="module" src="/js/app.js?v=20261218f"></script>
+<script src="/vendor/marked.min.js?v=20261218g"></script>
+<script src="/vendor/purify.min.js?v=20261218g"></script>
+<script src="/vendor/highlight.min.js?v=20261218g"></script>
+<script src="/vendor/qrcode-generator.js?v=20261218g"></script>
+<script type="module" src="/js/app.js?v=20261218g"></script>
 </body>
 </html>

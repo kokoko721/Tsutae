@@ -716,7 +716,11 @@ export async function ensureTag(env: Env, name: string): Promise<number> {
   return id;
 }
 
+export const UNCATEGORIZED = '未分类';
+
 export async function attachTags(env: Env, articleId: string, names: string[]): Promise<void> {
+  // 未分类 is exclusive: alone, or it replaces every other tag
+  if (!names.length || names.includes(UNCATEGORIZED)) names = [UNCATEGORIZED];
   for (const name of names) {
     const tagId = await ensureTag(env, name);
     await run(
@@ -738,6 +742,18 @@ export async function articleTagNames(env: Env, articleId: string): Promise<stri
   return rows.map((r) => r.name);
 }
 
+export async function setArticleTags(env: Env, articleId: string, tagIds: number[]): Promise<void> {
+  const tags = await listTags(env);
+  const uncat = tags.find((t) => t.name === UNCATEGORIZED);
+  let ids = tagIds.filter((id) => tags.some((t) => t.id === id));
+  if (!ids.length || (uncat && ids.includes(uncat.id))) ids = uncat ? [uncat.id] : [];
+  await env.DB.prepare('DELETE FROM article_tags WHERE article_id=?').bind(articleId).run();
+  for (const id of ids) {
+    await env.DB.prepare('INSERT OR IGNORE INTO article_tags(article_id,tag_id) VALUES(?,?)')
+      .bind(articleId, id).run();
+  }
+}
+
 export async function renameTag(env: Env, id: number, name: string): Promise<void> {
   await run(env, 'UPDATE tags SET name = ? WHERE id = ?', name, id);
 }
@@ -748,6 +764,12 @@ export async function deleteTag(env: Env, id: number): Promise<void> {
   await run(env, 'DELETE FROM tag_level_acl WHERE tag_id = ?', id);
   await run(env, 'DELETE FROM user_tag_prefs WHERE tag_id = ?', id);
   await run(env, 'DELETE FROM tags WHERE id = ?', id);
+  const uncat = await ensureTag(env, UNCATEGORIZED);
+  await env.DB.prepare(
+    `INSERT OR IGNORE INTO article_tags(article_id, tag_id)
+     SELECT a.id, ? FROM articles a
+     WHERE NOT EXISTS (SELECT 1 FROM article_tags at WHERE at.article_id = a.id)`
+  ).bind(uncat).run();
 }
 
 export async function getTagReaders(

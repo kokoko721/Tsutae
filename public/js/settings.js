@@ -6,10 +6,10 @@
  * account sees its own account row and sign-out.
  */
 
-import { api } from './api.js?v=20261218f';
-import { renderQr, copyText } from './qr.js?v=20261218f';
-import { applySiteTitle, applyTheme, fillTimezoneSelect, notify } from './ui.js?v=20261218f';
-import { LANGUAGES, applyLanguage } from './i18n.js?v=20261218f';
+import { api } from './api.js?v=20261218g';
+import { renderQr, copyText } from './qr.js?v=20261218g';
+import { applySiteTitle, applyTheme, fillTimezoneSelect, notify } from './ui.js?v=20261218g';
+import { LANGUAGES, applyLanguage } from './i18n.js?v=20261218g';
 
 const $ = (id) => document.getElementById(id);
 let stagedSecret = null;
@@ -119,9 +119,8 @@ function showLevel(name) {
   level = name;
   const meta = LEVELS[name];
   backTo = meta.back ?? null;
-  for (const [key, value] of Object.entries(LEVELS)) {
-    $(value.panel).hidden = key !== name;
-  }
+  for (const value of Object.values(LEVELS)) $(value.panel).hidden = true;
+  $(meta.panel).hidden = false;
   $('settings-title').textContent = meta.title;
   $('btn-settings-back').hidden = !backTo;
   $('settings-back-label').textContent = meta.backLabel ?? '设置';
@@ -292,6 +291,7 @@ function paintArticleDetail() {
   $('visibility-hint').textContent = MODE_HINTS[mode];
   $('delete-article-confirm').hidden = true;
   $('btn-delete-article').hidden = false;
+  paintArticleTags();
 
   const list = $('acl-user-list');
   const showList = article.visibility !== 'default';
@@ -306,6 +306,42 @@ function paintArticleDetail() {
     else next.add(id);
     saveArticleAccess(articleMode(currentArticle), { [key]: [...next] });
   });
+}
+
+async function paintArticleTags() {
+  const list = $('article-tag-list');
+  if (!list || !currentArticle) return;
+  try {
+    const res = await api.get('/api/admin/tags');
+    const chosen = new Set(currentArticle.tags ?? []);
+    list.replaceChildren();
+    for (const tag of res.tags ?? []) {
+      const row = el('button', `list-row${chosen.has(tag.name) ? ' selected' : ''}`);
+      row.type = 'button';
+      const main = el('span', 'list-main');
+      main.append(el('span', 'list-title', tag.name));
+      const check = el('span', 'acl-check');
+      check.innerHTML = ACL_CHECK_SVG;
+      row.append(main, check);
+      row.addEventListener('click', async () => {
+        let names = new Set(currentArticle.tags ?? []);
+        if (tag.name === '未分类') names = new Set(['未分类']);
+        else if (names.has(tag.name)) names.delete(tag.name);
+        else { names.delete('未分类'); names.add(tag.name); }
+        if (!names.size) names = new Set(['未分类']);
+        const ids = (res.tags ?? []).filter((t) => names.has(t.name)).map((t) => t.id);
+        try {
+          const r = await api.patch(`/api/admin/articles/${encodeURIComponent(currentArticle.id)}`, { tag_ids: ids });
+          currentArticle.tags = r.article.tags;
+          paintArticleTags();
+          savedCallback?.({ articles_changed: true });
+        } catch (error) {
+          notify(error.message, 'error');
+        }
+      });
+      list.append(row);
+    }
+  } catch { /* keep current */ }
 }
 
 async function saveArticleAccess(mode, lists = {}) {
@@ -895,6 +931,7 @@ export function bindSettingsEvents({ onSaved, onSignedOut }) {
         list.append(row);
       }
       $('content-display-empty').hidden = list.children.length > 0;
+      $('content-display-hint').hidden = list.children.length === 0;
       list.hidden = list.children.length === 0;
     } catch (error) {
       notify(error.message, 'error');
@@ -906,6 +943,21 @@ export function bindSettingsEvents({ onSaved, onSignedOut }) {
     const res = await api.get('/api/admin/tags');
     const list = $('tag-list');
     list.replaceChildren();
+    const addRow = el('button', 'nav-row');
+    addRow.type = 'button';
+    addRow.append(el('span', null, '新增标签'));
+    addRow.addEventListener('click', async () => {
+      const name = window.prompt('标签名称');
+      if (!name?.trim()) return;
+      try {
+        await api.post('/api/admin/tags', { name: name.trim() });
+        notify('已保存', 'ok');
+        loadTagManagement();
+      } catch (error) {
+        notify(error.message, 'error');
+      }
+    });
+    list.append(addRow);
     for (const tag of res.tags ?? []) {
       const row = el('div', 'nav-row share-link-row');
       const main = el('span', 'comment-history-main');
@@ -938,11 +990,10 @@ export function bindSettingsEvents({ onSaved, onSignedOut }) {
           notify(error.message, 'error');
         }
       });
-      row.append(main, rename, del);
+      if (tag.name === '未分类') row.append(main); else row.append(main, rename, del);
       list.append(row);
     }
-    $('tag-list-empty').hidden = list.children.length > 0;
-    list.hidden = list.children.length === 0;
+    $('tag-list-empty').hidden = (res.tags ?? []).length > 0;
   }
   $('row-tag-management')?.addEventListener('click', async () => {
     showLevel('tags');

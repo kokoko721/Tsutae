@@ -1,6 +1,9 @@
 /** UI translations keyed by the Simplified Chinese source string. */
 export const LOCALES = {
  "zh-Hant": {
+  "标签": "標籤",
+  "未分类": "未分類",
+  "新增标签": "新增標籤",
   "带「${tag.name}」标签的文章，按这里决定谁可以看": "帶「${tag.name}」標籤的文章，按這裡決定誰可以看",
   "新标签创建时按这里决定谁可以看": "新標籤建立時按這裡決定誰可以看",
   "删除标签「${tag.name}」？文章本身不会被删除": "刪除標籤「${tag.name}」？文章本身不會被刪除",
@@ -286,6 +289,9 @@ export const LOCALES = {
   "站点语言": "網站語言"
  },
  "ja": {
+  "标签": "タグ",
+  "未分类": "未分類",
+  "新增标签": "タグを追加",
   "带「${tag.name}」标签的文章，按这里决定谁可以看": "「${tag.name}」タグの記事は、ここで誰が見られるか決まります",
   "新标签创建时按这里决定谁可以看": "新しいタグ作成時に、ここで誰が見られるか決まります",
   "删除标签「${tag.name}」？文章本身不会被删除": "タグ「${tag.name}」を削除しますか？記事自体は削除されません",
@@ -571,6 +577,9 @@ export const LOCALES = {
   "站点语言": "サイトの言語"
  },
  "ko": {
+  "标签": "태그",
+  "未分类": "미분류",
+  "新增标签": "태그 추가",
   "带「${tag.name}」标签的文章，按这里决定谁可以看": "「${tag.name}」 태그가 달린 글은 여기서 누가 볼 수 있는지 정해집니다",
   "新标签创建时按这里决定谁可以看": "새 태그가 생성될 때 여기서 누가 볼 수 있는지 정해집니다",
   "删除标签「${tag.name}」？文章本身不会被删除": "태그「${tag.name}」을(를) 삭제할까요? 글 자체는 삭제되지 않습니다",
@@ -856,6 +865,9 @@ export const LOCALES = {
   "站点语言": "사이트 언어"
  },
  "en": {
+  "标签": "Tags",
+  "未分类": "Uncategorized",
+  "新增标签": "Add Tag",
   "带「${tag.name}」标签的文章，按这里决定谁可以看": "Articles tagged “${tag.name}” follow this rule for who can see them",
   "新标签创建时按这里决定谁可以看": "When a new tag is created, this decides who can see it",
   "删除标签「${tag.name}」？文章本身不会被删除": "Delete tag “${tag.name}”? Articles themselves will not be deleted",
@@ -1141,6 +1153,9 @@ export const LOCALES = {
   "站点语言": "Site language"
  },
  "es": {
+  "标签": "Etiquetas",
+  "未分类": "Sin categoría",
+  "新增标签": "Añadir etiqueta",
   "带「${tag.name}」标签的文章，按这里决定谁可以看": "Los artículos con la etiqueta «${tag.name}» siguen esta regla de quién puede verlos",
   "新标签创建时按这里决定谁可以看": "Al crear una etiqueta nueva, esto decide quién puede verla",
   "删除标签「${tag.name}」？文章本身不会被删除": "¿Eliminar la etiqueta «${tag.name}»? Los artículos no se eliminarán",
