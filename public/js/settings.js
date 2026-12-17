@@ -6,10 +6,10 @@
  * account sees its own account row and sign-out.
  */
 
-import { api } from './api.js?v=20261218g';
-import { renderQr, copyText } from './qr.js?v=20261218g';
-import { applySiteTitle, applyTheme, fillTimezoneSelect, notify } from './ui.js?v=20261218g';
-import { LANGUAGES, applyLanguage } from './i18n.js?v=20261218g';
+import { api } from './api.js?v=20261218h';
+import { renderQr, copyText } from './qr.js?v=20261218h';
+import { applySiteTitle, applyTheme, fillTimezoneSelect, notify } from './ui.js?v=20261218h';
+import { LANGUAGES, applyLanguage } from './i18n.js?v=20261218h';
 
 const $ = (id) => document.getElementById(id);
 let stagedSecret = null;
@@ -908,26 +908,24 @@ export function bindSettingsEvents({ onSaved, onSignedOut }) {
       const list = $('content-display-list');
       list.replaceChildren();
       for (const tag of res.tags ?? []) {
-        const row = el('div', 'setting-row');
-        row.append(el('label', null, tag.name));
-        const sw = el('button', 'switch');
-        sw.type = 'button';
-        sw.setAttribute('role', 'switch');
-        sw.setAttribute('aria-checked', String(tag.visible));
-        sw.setAttribute('aria-label', tag.name);
-        sw.append(el('span', 'switch-thumb'));
-        sw.addEventListener('click', async () => {
-          const next = sw.getAttribute('aria-checked') !== 'true';
-          sw.setAttribute('aria-checked', String(next));
+        const row = el('button', `list-row${tag.visible ? ' selected' : ''}`);
+        row.type = 'button';
+        const main = el('span', 'list-main');
+        main.append(el('span', 'list-title', tag.name));
+        const check = el('span', 'acl-check');
+        check.innerHTML = ACL_CHECK_SVG;
+        row.append(main, check);
+        row.addEventListener('click', async () => {
+          const next = !row.classList.contains('selected');
+          row.classList.toggle('selected', next);
           try {
             await api.patch(`/api/me/tags/${tag.id}`, { visible: next });
             savedCallback?.({ articles_changed: true });
           } catch (error) {
-            sw.setAttribute('aria-checked', String(!next));
+            row.classList.toggle('selected', !next);
             notify(error.message, 'error');
           }
         });
-        row.append(sw);
         list.append(row);
       }
       $('content-display-empty').hidden = list.children.length > 0;
