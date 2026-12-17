@@ -6,10 +6,10 @@
  * account sees its own account row and sign-out.
  */
 
-import { api } from './api.js?v=20261218h';
-import { renderQr, copyText } from './qr.js?v=20261218h';
-import { applySiteTitle, applyTheme, fillTimezoneSelect, notify } from './ui.js?v=20261218h';
-import { LANGUAGES, applyLanguage } from './i18n.js?v=20261218h';
+import { api } from './api.js?v=20261218i';
+import { renderQr, copyText } from './qr.js?v=20261218i';
+import { applySiteTitle, applyTheme, fillTimezoneSelect, notify } from './ui.js?v=20261218i';
+import { LANGUAGES, applyLanguage } from './i18n.js?v=20261218i';
 
 const $ = (id) => document.getElementById(id);
 let stagedSecret = null;
@@ -124,7 +124,7 @@ function showLevel(name) {
   $('settings-title').textContent = meta.title;
   $('btn-settings-back').hidden = !backTo;
   $('settings-back-label').textContent = meta.backLabel ?? '设置';
-  document.querySelector('.modal-head')?.classList.toggle('has-back', Boolean(backTo));
+  document.querySelector('#modal-settings .modal-head')?.classList.toggle('has-back', Boolean(backTo));
   $('modal-settings').scrollTop = 0;
 }
 

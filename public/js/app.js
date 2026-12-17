@@ -6,12 +6,12 @@
  * that navigation. No categories, no tags, no multi-level sections.
  */
 
-import { api } from './api.js?v=20261218h';
-import { renderMarkdown } from './markdown.js?v=20261218h';
-import { createNavigation } from './navigation.js?v=20261218h';
-import { applySiteTitle, applyTheme, fatal, notify, show, timezoneLabel } from './ui.js?v=20261218h';
-import { bindSettingsEvents, closeSettings, openSettings } from './settings.js?v=20261218h';
-import { BANNER_TEXT, LANGUAGES, applyLanguage, browserLanguage } from './i18n.js?v=20261218h';
+import { api } from './api.js?v=20261218i';
+import { renderMarkdown } from './markdown.js?v=20261218i';
+import { createNavigation } from './navigation.js?v=20261218i';
+import { applySiteTitle, applyTheme, fatal, notify, show, timezoneLabel } from './ui.js?v=20261218i';
+import { bindSettingsEvents, closeSettings, openSettings } from './settings.js?v=20261218i';
+import { BANNER_TEXT, LANGUAGES, applyLanguage, browserLanguage } from './i18n.js?v=20261218i';
 
 const $ = (id) => document.getElementById(id);
 
@@ -1118,7 +1118,7 @@ async function boot() {
   // 1. site not initialized yet -> wizard (backend decides, not the browser)
   if (!bootstrap.initialized) {
     show('setup');
-    const { initSetup } = await import('./setup.js?v=20261218h');
+    const { initSetup } = await import('./setup.js?v=20261218i');
     const wizard = initSetup({ onDone: () => boot() });
     try {
       await wizard.refresh();
